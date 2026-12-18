@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About – Folding Photo Camera Print</title>
+<link rel="icon" href="img/camera-icon.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="about-top">
+  <a class="brand" href="index.html"><img src="img/camera-icon.jpg" alt=""><span>Folding Photo Camera Print</span></a>
+  <nav>
+    <a href="index.html">← Back to the tool</a>
+    <a class="gh" hidden target="_blank" rel="noopener">GitHub</a>
+    <a class="mw" href="https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302" target="_blank" rel="noopener">Folding Photo Camera on MakerWorld ↗</a>
+  </nav>
+</header>
+
+<main class="about">
+  <h1>About Folding Photo Camera Print</h1>
+  <p class="lead">A free tool that runs entirely in your browser and turns any photos into a print-ready PDF with square photos at exactly <b>36 × 36 mm</b>, the size the <b>Folding Photo Camera</b> needs. Other sizes and paper formats are possible too.</p>
+
+  <div class="hero">
+    <img src="img/camera.jpg" alt="The Folding Photo Camera, 3D printed in ivory, brown, black and gold">
+    <div>
+      <h2 style="margin-top:0">The Folding Photo Camera</h2>
+      <p>A 3D-printed pocket camera with a pop-out photo album inside. The fold-out strip holds <b>14 photos</b> of <b>36 × 36 mm</b> that simply
+        slide into the frames, and the camera is assembled without glue. So for one camera, print 14 photos.</p>
+      <a class="pill dark" href="https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302" target="_blank" rel="noopener">Get the model on MakerWorld ↗</a>
+      <a class="pill" href="index.html">Open the tool</a>
+    </div>
+  </div>
+  <img class="wide" src="img/camera-open.jpg" alt="Folding Photo Camera opened, with the housing unfolded and the photo strip pulled out">
+  <figure class="strip">
+    <img class="wide" src="img/camera-strip-photos.jpg" alt="The unfolded photo strip of the Folding Photo Camera with printed photos in the frames">
+    <figcaption>The photo strip holds 14 photos of 36 × 36 mm: they simply slide into the frames.</figcaption>
+  </figure>
+
+  <h2>How to use it</h2>
+  <ol>
+    <li><b>Add photos</b>: 14 photos fill one camera. Any common format works: JPG, PNG, HEIC/HEIF from iPhone, WEBP, AVIF, TIFF … They do not need to be square.</li>
+    <li><b>Click a photo</b> to place the square mask: drag and zoom the photo underneath, rotate it (90° steps or freely), flip it, adjust brightness,
+      contrast and saturation. The bright square is exactly what will be printed.
+      For 36 mm photos you can show the area that stays visible in the camera (about 33 mm).</li>
+    <li><b>✎ Image editor</b> (TOAST UI) for filters, text, drawing and shapes.</li>
+    <li>Choose <b>paper size</b>, orientation, photo size, gap, margin and <b>cut marks</b>. Corner marks, cutting lines for a paper
+      trimmer and outlines can be combined, customised and saved as your own presets.</li>
+    <li><b>Download PDF</b> and print it at <b>100 % / Actual size</b>. Measure the check ruler at the bottom to verify the scale.</li>
+  </ol>
+
+  <h2>Printing tips</h2>
+  <ul>
+    <li>Turn off “Fit to page” / “Shrink to fit” in the print dialog, otherwise the photos will be smaller than 36 mm.</li>
+    <li>If your printer prints too dark, use <b>Printer compensation</b>: it brightens the mid-tones of the PDF only, while white and black stay unchanged.</li>
+    <li>Print one page on plain paper first and test a photo in the strip before using photo paper.</li>
+    <li>A red “dpi” badge on a tile means the crop has a low resolution and may look soft. Zoom out a little.</li>
+  </ul>
+
+  <h2 id="privacy">Privacy</h2>
+  <p>Everything happens in your browser. Your photos are <b>not uploaded</b> anywhere: decoding, editing and the PDF are
+    all done on your own device. Photos are kept in this browser's storage so you can continue later, until you use
+    “Clear all” or remove a photo. No cookies, no tracking; the usage statistics of the TOAST UI editor are disabled.</p>
+
+  <h2>Open-source components</h2>
+  <table>
+    <tr><th>Component</th><th>Used for</th><th>License</th></tr>
+    <tr><td><a href="https://github.com/fengyuanchen/cropperjs" target="_blank" rel="noopener">Cropper.js</a> 1.6.2</td><td>Square mask, zoom, rotation</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/nhn/tui.image-editor" target="_blank" rel="noopener">TOAST UI Image Editor</a> 3.15.3</td><td>Image editor (includes Fabric.js)</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/nhn/tui.color-picker" target="_blank" rel="noopener">TOAST UI Color Picker</a> 2.2.8</td><td>Colour picker in the editor</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/SortableJS/Sortable" target="_blank" rel="noopener">SortableJS</a> 1.15.6</td><td>Drag &amp; drop sorting</td><td>MIT</td></tr>
+    <tr><td><a href="https://rsms.me/inter/" target="_blank" rel="noopener">Inter</a> font</td><td>Typeface (bundled, no web request)</td><td>OFL-1.1</td></tr>
+    <tr><td><a href="https://github.com/Hopding/pdf-lib" target="_blank" rel="noopener">pdf-lib</a> 1.17.1</td><td>PDF generation</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/catdad-experiments/libheif-js" target="_blank" rel="noopener">libheif-js</a> 1.23.7 (<a href="https://github.com/strukturag/libheif" target="_blank" rel="noopener">libheif</a>)</td><td>Reading HEIC/HEIF photos (loaded only when needed)</td><td>LGPL-3.0</td></tr>
+  </table>
+
+  <p class="footer">Folding Photo Camera Print <span class="version"></span><br>“Folding Photo Camera” and “Folding Photo Camera Print” by JR-Design (Jens Richter)<span id="ghFooter"></span></p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  const c = window.PHOTOPRINT_CONFIG || {};
+  document.querySelectorAll(".version").forEach((e) => e.textContent = "v" + c.version);
+  if (c.githubUrl) {
+    const g = document.querySelector(".gh"); g.href = c.githubUrl; g.hidden = false;
+    const f = document.getElementById("ghFooter"); f.append(" · ");
+    const a = document.createElement("a"); a.href = c.githubUrl; a.textContent = "Source code on GitHub"; f.appendChild(a);
+  }
+})();
+</script>
+</body>
+</html>

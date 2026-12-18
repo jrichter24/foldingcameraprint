@@ -1,0 +1,4 @@
+*.zip
+.DS_Store
+# Original screenshots with personal photos - never publish (README uses preview/)
+docs/

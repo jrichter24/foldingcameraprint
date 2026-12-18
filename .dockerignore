@@ -1,0 +1,8 @@
+docs
+preview
+Dockerfile
+docker-compose.yml
+.dockerignore
+.git
+*.zip
+README.md

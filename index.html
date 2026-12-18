@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folding Photo Camera Print</title>
+<meta name="description" content="Print square photos at exactly 36 × 36 mm for the Folding Photo Camera. Runs in your browser, nothing is uploaded.">
+<link rel="icon" href="img/camera-icon.jpg">
+<link rel="stylesheet" href="vendor/cropper.min.css">
+<link rel="stylesheet" href="vendor/tui/tui-color-picker.min.css">
+<link rel="stylesheet" href="vendor/tui/tui-image-editor.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="index.html"><img src="img/camera-icon.jpg" alt=""><span>Folding Photo Camera Print</span></a>
+    <button id="btnAdd" class="add">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#2f7cf6"/><path d="M10 6v8M6 10h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Add photos
+    </button>
+    <input id="file" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.webp" hidden>
+
+    <button id="settingsToggle" class="settings-toggle" type="button" aria-expanded="false" aria-controls="settings">
+      <span class="st-label">Settings</span><small id="settingsSummary"></small>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="settings" id="settings">
+      <p class="section">Paper</p>
+      <label class="row">Size <select id="paper"></select></label>
+      <label class="row">Orientation <select id="orientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+      <label class="row" title="Distance from the paper edge. Most printers need at least 3–5 mm.">Margin <span class="num"><input id="margin" type="number" min="0" max="50" step="0.5"> mm</span></label>
+
+      <p class="section">Photos</p>
+      <label class="row" title="36 mm fits the Folding Photo Camera">Size <span class="num"><small id="photoIn"></small><input id="photo" type="number" min="10" max="200" step="0.5"> mm</span></label>
+      <div id="cameraSize" class="camera-size">
+        <span class="ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+          <span><b>36 × 36 mm</b><br>Size for the Folding Photo Camera, which holds 14 photos</span></span>
+        <button id="use36" type="button" class="use36"><b>Use 36 × 36 mm</b><br>Size for the Folding Photo Camera</button>
+      </div>
+      <label class="row">Gap <span class="num"><input id="gap" type="number" min="0" max="50" step="0.5"> mm</span></label>
+      <div class="row">
+        <label for="markPreset">Cut marks</label>
+        <span class="marks-ctl"><select id="markPreset"></select><button id="btnMarks" class="icon" title="Edit cut marks" aria-label="Edit cut marks">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></span>
+      </div>
+      <label class="row" title="Prints a ruler at the bottom so you can check the print scale.">Check ruler <input id="ruler" type="checkbox" class="switch"></label>
+
+      <p class="section">Printer compensation</p>
+      <label class="row slider" title="Brightens the PDF only, to compensate for printers that print too dark. White and black stay unchanged.">
+        <input id="gamma" type="range" min="1" max="1.6" step="0.05" aria-label="Printer compensation"><output id="gammaOut">off</output></label>
+    </div>
+
+    <div class="sidebar-foot">
+      <a class="mw-card" href="https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302" target="_blank" rel="noopener">
+        <img src="img/camera-icon.jpg" alt="">
+        <span><b>Folding Photo Camera</b><small>Get it on MakerWorld ↗</small></span>
+      </a>
+      <a class="about-btn" href="about.html">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>
+        <span>About &amp; how to use</span>
+        <svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <div class="foot-links"><a class="gh" hidden target="_blank" rel="noopener">GitHub</a></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <span id="summary"></span>
+      <span id="cameraCount" class="camera-count" hidden></span>
+      <span id="status" aria-live="polite"></span>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button id="zoomOut" type="button" title="Zoom out (Ctrl + mouse wheel)" aria-label="Zoom out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button id="zoomFit" type="button" title="Fit the page to the window">Fit</button>
+        <button id="zoomIn" type="button" title="Zoom in (Ctrl + mouse wheel)" aria-label="Zoom in">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+      </div>
+      <button id="btnClear" class="ghost danger" title="Remove all photos from this browser">Clear all</button>
+      <button id="btnView" class="ghost">Preview</button>
+      <button id="btnPdf" class="primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download PDF</button>
+    </header>
+    <div id="pages"></div>
+    <footer class="content-foot">
+      <p class="hint">Click a photo to set the square mask and brightness · ✎ opens the image editor · drag tiles to reorder ·
+        drop files anywhere · print at <b>100 % / Actual size</b></p>
+      <p class="disclaimer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        Your photos stay on this device. Nothing is uploaded; photos are kept in this browser until you remove them. <a href="about.html#privacy">Privacy</a></p>
+    </footer>
+  </main>
+</div>
+
+<div id="dropzone">Drop photos here</div>
+
+<!-- Welcome popup -->
+<div id="welcome" class="welcome-backdrop" hidden>
+  <div class="welcome" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <img src="img/camera.jpg" alt="The Folding Photo Camera, 3D printed">
+    <div class="welcome-text">
+      <p class="eyebrow">Made for</p>
+      <h2 id="welcomeTitle">Folding Photo Camera</h2>
+      <p>A 3D-printed pocket camera with a pop-out album. No glue needed.</p>
+      <p class="size-note"><b>14 photos</b><b>36 × 36 mm</b> One camera holds 14 photos. This tool prints them at exactly the right size.</p>
+      <div class="welcome-buttons">
+        <a class="pill dark" href="https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302" target="_blank" rel="noopener">Get it on MakerWorld
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+        <button id="welcomeStart" class="pill">Start printing</button>
+      </div>
+      <div class="welcome-foot">
+        <p class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <span><b>Your photos stay on this device.</b> Everything runs in your browser; nothing is uploaded. Photos are kept in this browser until you remove them with “Clear all”.</span></p>
+        <label class="hide"><input id="welcomeHide" type="checkbox"> Don't show again</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Cut marks drawer -->
+<aside id="marks" class="drawer" hidden>
+  <h2>Cut marks</h2>
+  <label class="row">Preset <select id="drawerPreset"></select></label>
+  <div id="markList"></div>
+  <button id="markAdd">+ Add mark</button>
+  <div class="buttons">
+    <button id="presetSave">Save as preset…</button>
+    <button id="presetDelete" class="danger">Delete preset</button>
+  </div>
+  <p class="small">Corner marks: short ticks at each photo corner. Cutting lines: lines along all photo edges across the
+    page, ideal for a paper trimmer. Outline: a thin frame around each photo. Marks never print over a photo.
+    Your presets are saved in this browser.</p>
+  <div class="buttons end"><button id="marksDone" class="primary">Done</button></div>
+</aside>
+
+<!-- Mask dialog -->
+<div id="mask" class="dialog" hidden>
+  <div class="mask-area"><img id="maskImg" alt=""></div>
+  <aside class="mask-panel">
+    <h2 id="maskTitle"></h2>
+    <div class="group">
+      <label>Zoom <input id="zoom" type="range" min="1" max="8" step="0.01" value="1"></label>
+      <div class="buttonrow tools">
+        <button data-rot="-90" class="tool" title="Rotate 90° left" aria-label="Rotate 90° left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5"/><path d="M3.5 9A8.5 8.5 0 1 1 5 17.5"/></svg></button>
+        <button data-rot="90" class="tool" title="Rotate 90° right" aria-label="Rotate 90° right">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v5h-5"/><path d="M20.5 9A8.5 8.5 0 1 0 19 17.5"/></svg></button>
+        <button id="flipH" class="tool" title="Flip horizontally" aria-label="Flip horizontally" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/></svg></button>
+        <button id="flipV" class="tool" title="Flip vertically" aria-label="Flip vertically" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8l5-5 5 5z"/><path d="M7 16l5 5 5-5z"/></svg></button>
+        <button id="cropReset" title="Fit the whole photo into the mask">Fit</button>
+      </div>
+      <div class="angle-row">
+        <label for="angle">Straighten</label><output id="angleOut">0.0°</output>
+        <input id="angle" type="range" min="-45" max="45" step="0.1" value="0">
+        <button id="angleReset" class="tool small-tool" title="Reset angle" aria-label="Reset angle">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5"/><path d="M3.5 9A8.5 8.5 0 1 1 5 17.5"/></svg></button>
+      </div>
+      <p class="small">Drag the photo, zoom with the mouse wheel. The bright square is exactly what will be printed. When rotating, the photo zooms in just enough to keep the corners filled.</p>
+      <p id="dpi" class="small"></p>
+    </div>
+    <div class="group sliders">
+      <label>Brightness <input id="brightness" type="range" min="0.5" max="1.8" step="0.01" value="1"><output></output></label>
+      <label>Contrast <input id="contrast" type="range" min="0.5" max="1.8" step="0.01" value="1"><output></output></label>
+      <label>Saturation <input id="saturation" type="range" min="0" max="2" step="0.01" value="1"><output></output></label>
+      <button id="slidersReset">Reset sliders</button>
+    </div>
+    <div class="group" id="visibleGroup">
+      <label><input id="visible" type="checkbox"> Show visible area in the Folding Photo Camera (≈ 33 of 36 mm)</label>
+    </div>
+    <div class="group">
+      <button id="toEditor">✎ Image editor (filters, text, drawing …)</button>
+      <button id="revert" class="small-button">Discard edits (back to original)</button>
+    </div>
+    <div class="buttonrow bottom">
+      <button id="maskCancel">Cancel</button>
+      <button id="maskOk" class="primary">Apply</button>
+    </div>
+  </aside>
+</div>
+
+<!-- TOAST UI dialog -->
+<div id="editor" class="dialog" hidden>
+  <div id="editorHost"></div>
+  <div class="editor-buttons">
+    <button id="editorCancel">Cancel</button>
+    <button id="editorOk" class="primary">Apply</button>
+  </div>
+</div>
+
+<script src="vendor/cropper.min.js"></script>
+<script src="vendor/Sortable.min.js"></script>
+<script src="vendor/tui/tui-color-picker.min.js"></script>
+<script src="vendor/tui/tui-image-editor.min.js"></script>
+<script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
