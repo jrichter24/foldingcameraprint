@@ -203,6 +203,7 @@ function draw() {
         if (a === "del") return removeItem(it.uid);
         if (a === "dup") return duplicate(it.uid);
         if (a === "edit") return openEditor(it.uid);
+        if (touchUI.matches) return openPhotoMenu(it.uid);
         openMask(it.uid);
       };
       grid.appendChild(tile);
@@ -211,7 +212,9 @@ function draw() {
     frame.append(`Page ${p + 1} of ${L.pages.length} · ${state.settings.paper} ${state.settings.orientation} · ` +
       `${L.cols} × ${L.rows} photos of ${L.photo_mm} mm`);
     main.appendChild(frame);
-    Sortable.create(grid, { group: "photos", draggable: ".tile", animation: 120, onEnd: reordered });
+    // touch: hold briefly before dragging, so a swipe scrolls the page and a tap opens the photo menu
+    Sortable.create(grid, { group: "photos", draggable: ".tile", animation: 120, onEnd: reordered,
+      delay: 250, delayOnTouchOnly: true, touchStartThreshold: 6 });
   });
   save();
 }
@@ -255,6 +258,50 @@ function removeItem(u) {
   if (it && !state.items.some((x) => x.id === it.id)) PP.store.del(it.id);
   itemsChanged();
 }
+function moveItem(u, d) {
+  const i = state.items.findIndex((x) => x.uid === u), j = i + d;
+  if (i < 0 || j < 0 || j >= state.items.length) return;
+  [state.items[i], state.items[j]] = [state.items[j], state.items[i]];
+  draw();
+}
+
+// ------------------------------------------------------------ photo menu (touch screens, no hover)
+const touchUI = matchMedia("(pointer: coarse)");
+let menuUid = null;
+function openPhotoMenu(u) {
+  const i = state.items.findIndex((x) => x.uid === u); if (i < 0) return;
+  menuUid = u;
+  const n = state.items.length, pv = previews.get(u), m = $("#photoMenu");
+  $("#amTitle").textContent = `Photo ${i + 1} of ${n}`;
+  $("#amName").textContent = state.items[i].name;
+  $("#amImg").src = pv?.url || "";
+  m.querySelector('[data-a="left"]').disabled = i === 0;
+  m.querySelector('[data-a="right"]').disabled = i === n - 1;
+  const del = m.querySelector('[data-a="del"]'); del.classList.remove("armed"); del.querySelector(".del-label").textContent = "Remove";
+  document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
+  document.querySelector(`.tile[data-uid="${u}"]`)?.classList.add("selected");
+  m.hidden = false;
+}
+function closePhotoMenu() {
+  $("#photoMenu").hidden = true; menuUid = null;
+  document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
+}
+$("#photoMenu").addEventListener("click", (e) => {
+  if (e.target.id === "photoMenu") return closePhotoMenu();
+  const b = e.target.closest("button"), u = menuUid; if (!b || !u) return;
+  switch (b.dataset.a) {
+    case "mask": closePhotoMenu(); return openMask(u);
+    case "edit": closePhotoMenu(); return openEditor(u);
+    case "dup": closePhotoMenu(); duplicate(u); return status("Photo duplicated.");
+    case "left": case "right": moveItem(u, b.dataset.a === "left" ? -1 : 1); return openPhotoMenu(u); // stay open for further moves
+    case "del":
+      if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".del-label").textContent = "Tap again"; return; }
+      closePhotoMenu(); removeItem(u); return status("Photo removed.");
+    default: closePhotoMenu();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#photoMenu").hidden) closePhotoMenu(); });
+
 function duplicate(u) {
   const i = state.items.findIndex((x) => x.uid === u);
   state.items.splice(i + 1, 0, { ...structuredClone(state.items[i]), uid: uid() });

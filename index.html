@@ -97,8 +97,9 @@
     </header>
     <div id="pages"></div>
     <footer class="content-foot">
-      <p class="hint">Click a photo to set the square mask and brightness · ✎ opens the image editor · drag tiles to reorder ·
+      <p class="hint hint-mouse">Click a photo to set the square mask and brightness · ✎ opens the image editor · drag tiles to reorder ·
         drop files anywhere · print at <b>100 % / Actual size</b></p>
+      <p class="hint hint-touch">Tap a photo for options · hold and drag to reorder · print at <b>100 % / Actual size</b></p>
       <p class="disclaimer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
         Your photos stay on this device. Nothing is uploaded; photos are kept in this browser until you remove them. <a href="about.html#privacy">Privacy</a></p>
     </footer>
@@ -106,6 +107,32 @@
 </div>
 
 <div id="dropzone">Drop photos here</div>
+
+<!-- Photo menu (touch screens): tap a photo -->
+<div id="photoMenu" class="am-backdrop" hidden>
+  <div class="action-sheet" role="dialog" aria-modal="true" aria-labelledby="amTitle">
+    <div class="am-head"><img id="amImg" alt=""><span><b id="amTitle"></b><small id="amName"></small></span></div>
+    <button data-a="mask" class="am-main">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>Crop &amp; adjust<small>Square mask, rotate, brightness</small></span></button>
+    <button data-a="edit">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      <span>Image editor<small>Filters, text, drawing</small></span></button>
+    <div class="am-row">
+      <button data-a="left" aria-label="Move earlier">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Move</button>
+      <button data-a="right" aria-label="Move later">Move
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="am-row">
+      <button data-a="dup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Duplicate</button>
+      <button data-a="del" class="danger">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><span class="del-label">Remove</span></button>
+    </div>
+    <button data-a="close" class="am-cancel">Cancel</button>
+  </div>
+</div>
 
 <!-- Welcome popup -->
 <div id="welcome" class="welcome-backdrop" hidden>
