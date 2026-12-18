@@ -202,7 +202,7 @@ body.dragging #dropzone { display: flex; }
 #mask .cropper-container img { filter: brightness(var(--brightness)) contrast(var(--contrast)) saturate(var(--saturation)); }
 #mask .cropper-view-box { outline: 2px solid rgba(255,255,255,.95); }
 #mask .cropper-modal { opacity: .72; background: #000; }
-.visible-area { position: absolute; inset: 4.17%; border: 1px dashed #ffd400; pointer-events: none; display: none; }
+.visible-area { position: absolute; inset: 0 5.556% 5.556% 5.556%; /* 36 mm photo: 2 mm hidden left, right and bottom, none at the top */ border: 1px dashed #ffd400; pointer-events: none; display: none; }
 #mask.show-visible .visible-area { display: block; }
 .mask-panel { width: 310px; margin: 12px; border-radius: 18px; background: var(--panel); padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 .mask-panel h2 { font-size: 15px; font-weight: 600; margin: 0; word-break: break-all; }
