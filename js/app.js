@@ -139,6 +139,9 @@ function draw() {
   if (!layout) return;
   const L = layout, n = state.items.length;
   $("#btnPdf").disabled = $("#btnView").disabled = n === 0 || !!L.error;
+  $(".sidebar").classList.toggle("has-photos", n > 0);
+  $("#step1Info").textContent = n === 0 ? "14 photos fill one camera" : `${n} photo${n === 1 ? "" : "s"} added · add more`;
+  $("#step3Info").textContent = n === 0 ? "Add photos first" : "Print at 100 % / Actual size";
   if (L.error) { main.innerHTML = `<p class="layout-error">${L.error}</p>`; save(); return; }
   $("#summary").textContent = (n ? `${n} photo${n === 1 ? "" : "s"} · ${L.pages.length} page${L.pages.length === 1 ? "" : "s"}` : "No photos yet") +
     ` · ${L.photo_mm} × ${L.photo_mm} mm`;
@@ -372,7 +375,7 @@ function fillPresetSelects() {
   }
   $("#presetDelete").disabled = !cur || !(cur in user);
   const st = state.settings;
-  $("#settingsSummary").textContent = `${st.paper} · ${st.photo} mm · ${st.preset || "Custom marks"}`;
+  $("#settingsSummary").textContent = `${st.paper} · ${st.photo} × ${st.photo} mm · ${st.preset || "Custom marks"}`;
 }
 function choosePreset(name) {
   const p = allPresets()[name]; if (!p) return;

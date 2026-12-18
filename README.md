@@ -8,6 +8,22 @@ on MakerWorld. One camera holds **14 photos**.
 **Runs entirely in the browser.** Photos are never uploaded: decoding, editing and PDF creation happen on your own device.
 It is a static website, so it can be hosted for free on GitHub Pages.
 
+**▶ Use it online: <https://jrichter24.github.io/foldingcameraprint/>**
+
+## Quickstart
+
+**Online:** open <https://jrichter24.github.io/foldingcameraprint/>. Nothing to install, and your photos still stay on your device.
+
+**Offline on your computer:**
+
+1. Download the ZIP: **Code → Download ZIP** on GitHub, or
+   [foldingcameraprint-master.zip](https://github.com/jrichter24/foldingcameraprint/archive/refs/heads/master.zip).
+2. Unzip it.
+3. Double-click `index.html`. It opens in your browser and works without internet.
+
+Then: **1** add photos, **2** adjust the settings if you like (optional), **3** download the PDF and print it at
+**100 % / Actual size**.
+
 ![Folding Photo Camera](img/camera.jpg)
 
 ![Folding Photo Camera Print – page layout with cut marks](preview/screenshot-tool.jpg)
@@ -38,18 +54,18 @@ It is a static website, so it can be hosted for free on GitHub Pages.
 2. In the repository: **Settings → Pages → Build and deployment → Source: Deploy from a branch**,
    branch `main`, folder `/ (root)`, **Save**.
 3. After a minute the tool is live at `https://<user>.github.io/<repo>/`.
-4. Optional: put the repository URL into `config.js` (`githubUrl`) so a GitHub link appears in the header.
+4. Optional: put the repository URL into `config.js` (`githubUrl`) so a GitHub link appears in the sidebar.
 
 The empty `.nojekyll` file tells GitHub Pages to serve all files unchanged.
 
-## Run locally
+## Troubleshooting: local files
 
-Just open `index.html` in your browser (double-click). No installation and no server needed.
+If your browser blocks storage for files opened by double-click, serve the folder instead, e.g.
+`python -m http.server 8099`, and open <http://localhost:8099>.
 
-If your browser blocks storage for local files, serve the folder instead, e.g. `python -m http.server 8099`,
-and open <http://localhost:8099>.
+## Docker (very optional)
 
-### On a NAS (optional Docker)
+Not needed to use the tool. Only if you want to host it yourself, e.g. on a NAS:
 
 ```bash
 docker compose up -d --build
@@ -63,8 +79,8 @@ This serves the same static files with nginx at `http://<host>:8099`. Processing
 
 | Key | Meaning |
 |---|---|
-| `version` | Shown in the header and in the PDF metadata |
-| `githubUrl` | If set, a GitHub link is shown in the header and on the About page |
+| `version` | Shown on the About page and in the PDF metadata |
+| `githubUrl` | If set, a GitHub link is shown in the sidebar and on the About page |
 | `makerworldUrl` | Link to the Folding Photo Camera |
 
 ## Printing
