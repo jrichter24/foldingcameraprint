@@ -131,7 +131,9 @@ button:disabled { opacity: .45; cursor: default; }
 .tile .nr { position: absolute; left: 3px; top: 3px; font-size: 10px; background: rgba(0,0,0,.55); color: #fff; padding: 0 4px; border-radius: 4px; }
 .tile .actions { position: absolute; right: 3px; top: 3px; display: none; gap: 3px; }
 @media (hover: hover) { .tile:hover .actions { display: flex; } }
-.tile .actions button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: rgba(255,255,255,.95); font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.tile .actions button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: rgba(255,255,255,.95); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tile .actions button:hover { background: #fff; transform: scale(1.08); }
 .tile.loading img { opacity: .4; }
 .tile.selected { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 1; }
 .tile .warn { position: absolute; left: 3px; bottom: 3px; font-size: 10px; background: var(--danger); color: #fff; padding: 0 4px; border-radius: 4px; }
@@ -169,6 +171,23 @@ button:disabled { opacity: .45; cursor: default; }
 .action-sheet .danger { color: var(--danger); }
 .action-sheet .danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
 .action-sheet .am-cancel { justify-content: center; border: 0; background: var(--hover); margin-top: 2px; }
+/* desktop (mouse): compact popup next to the photo */
+@media (pointer: fine) {
+  .am-backdrop { background: transparent; display: block; }
+  .action-sheet { position: fixed; width: 290px; border-radius: 16px; border: 1px solid var(--line); padding: 10px; gap: 6px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.16); animation: am-pop .12s ease-out; }
+  @keyframes am-pop { from { transform: scale(.97); opacity: 0; } }
+  .am-head { padding: 2px 4px 4px; }
+  .am-head img { width: 40px; height: 40px; }
+  .am-head b { font-size: 14px; }
+  .action-sheet button { min-height: 40px; padding: 6px 12px; font-size: 14px; border-radius: 10px; gap: 10px; }
+  .action-sheet button:hover:not(:disabled) { background: var(--hover); }
+  .action-sheet .am-main:hover { background: #000 !important; }
+  .action-sheet .danger.armed:hover { background: #9a1d14 !important; }
+  .am-row { gap: 6px; }
+  .am-row button { min-height: 38px; }
+  .action-sheet .am-cancel { display: none; }
+}
 .disclaimer { display: inline-flex; align-items: center; gap: 8px; }
 .disclaimer svg { flex: none; }
 

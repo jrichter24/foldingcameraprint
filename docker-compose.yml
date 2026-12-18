@@ -1,7 +1,7 @@
 services:
   photoprint:
     build: .
-    image: photoprint-web:3.13
+    image: photoprint-web:3.14
     container_name: photoprint
     ports:
       - "8099:80"          # left = port in the browser (http://localhost:8099)

@@ -192,20 +192,10 @@ function draw() {
       const tile = document.createElement("div"); tile.className = "tile" + (pv.loading ? " loading" : "");
       tile.dataset.uid = it.uid; tile.title = it.name;
       tile.innerHTML = `<img alt="">${dpi < 200 ? `<span class="warn" title="Low resolution">${dpi} dpi</span>` : ""}
-        <span class="nr">${i + 1}</span>
-        <span class="actions">
-          <button data-a="edit" title="Image editor">✎</button>
-          <button data-a="dup" title="Duplicate">⧉</button>
-          <button data-a="del" title="Remove">✕</button></span>`;
+        <span class="nr">${i + 1}</span>`;
       if (pv.url) tile.querySelector("img").src = pv.url;
-      tile.onclick = (e) => {
-        const a = e.target.closest("button")?.dataset.a;
-        if (a === "del") return removeItem(it.uid);
-        if (a === "dup") return duplicate(it.uid);
-        if (a === "edit") return openEditor(it.uid);
-        if (touchUI.matches) return openPhotoMenu(it.uid);
-        openMask(it.uid);
-      };
+      tile.onclick = (e) => openPhotoMenu(it.uid, e); // click or tap: photo menu
+      tile.oncontextmenu = (e) => { e.preventDefault(); openPhotoMenu(it.uid, e); };
       grid.appendChild(tile);
     }
     sheet.appendChild(grid); frame.appendChild(sheet);
@@ -268,7 +258,7 @@ function moveItem(u, d) {
 // ------------------------------------------------------------ photo menu (touch screens, no hover)
 const touchUI = matchMedia("(pointer: coarse)");
 let menuUid = null;
-function openPhotoMenu(u) {
+function openPhotoMenu(u, ev) {
   const i = state.items.findIndex((x) => x.uid === u); if (i < 0) return;
   menuUid = u;
   const n = state.items.length, pv = previews.get(u), m = $("#photoMenu");
@@ -279,8 +269,18 @@ function openPhotoMenu(u) {
   m.querySelector('[data-a="right"]').disabled = i === n - 1;
   const del = m.querySelector('[data-a="del"]'); del.classList.remove("armed"); del.querySelector(".del-label").textContent = "Remove";
   document.querySelectorAll(".tile.selected").forEach((t) => t.classList.remove("selected"));
-  document.querySelector(`.tile[data-uid="${u}"]`)?.classList.add("selected");
+  const tile = document.querySelector(`.tile[data-uid="${u}"]`); tile?.classList.add("selected");
   m.hidden = false;
+  const sheet = m.querySelector(".action-sheet");
+  if (touchUI.matches) { sheet.style.left = sheet.style.top = ""; return; }
+  // desktop: small popup next to the photo (or at the mouse for a right-click), kept inside the window
+  if (ev && ev.clientX !== undefined) m.dataset.x = ev.clientX, m.dataset.y = ev.clientY;
+  const r = tile ? tile.getBoundingClientRect() : null, w = sheet.offsetWidth, h = sheet.offsetHeight, pad = 8;
+  const right = ev?.type === "contextmenu" ? +m.dataset.x : r ? r.right + 8 : +m.dataset.x;
+  let x = right + w + pad <= innerWidth ? right : (r ? r.left - 8 : +m.dataset.x) - w;
+  let y = ev?.type === "contextmenu" ? +m.dataset.y : r ? r.top : +m.dataset.y;
+  x = Math.max(pad, Math.min(x, innerWidth - w - pad)); y = Math.max(pad, Math.min(y, innerHeight - h - pad));
+  sheet.style.left = x + "px"; sheet.style.top = y + "px";
 }
 function closePhotoMenu() {
   $("#photoMenu").hidden = true; menuUid = null;
@@ -293,14 +293,17 @@ $("#photoMenu").addEventListener("click", (e) => {
     case "mask": closePhotoMenu(); return openMask(u);
     case "edit": closePhotoMenu(); return openEditor(u);
     case "dup": closePhotoMenu(); duplicate(u); return status("Photo duplicated.");
-    case "left": case "right": moveItem(u, b.dataset.a === "left" ? -1 : 1); return openPhotoMenu(u); // stay open for further moves
+    case "left": case "right": moveItem(u, b.dataset.a === "left" ? -1 : 1); return openPhotoMenu(u, { type: "move" }); // stay open for further moves
     case "del":
-      if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".del-label").textContent = "Tap again"; return; }
+      if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".del-label").textContent = touchUI.matches ? "Tap again" : "Click again"; return; }
       closePhotoMenu(); removeItem(u); return status("Photo removed.");
     default: closePhotoMenu();
   }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#photoMenu").hidden) closePhotoMenu(); });
+// desktop popup: close when the page scrolls or the window changes size
+for (const ev of ["scroll", "resize"]) addEventListener(ev, () => { if (!touchUI.matches && !$("#photoMenu").hidden) closePhotoMenu(); }, true);
+$("#photoMenu").addEventListener("contextmenu", (e) => { e.preventDefault(); if (e.target.id === "photoMenu") closePhotoMenu(); });
 
 function duplicate(u) {
   const i = state.items.findIndex((x) => x.uid === u);
