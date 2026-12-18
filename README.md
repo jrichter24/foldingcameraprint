@@ -120,6 +120,15 @@ Browser support: current Chrome, Edge, Firefox and Safari.
 
 License texts are in `vendor/`.
 
+## License
+
+The code of Folding Photo Camera Print is released under the [MIT License](LICENSE).
+
+- Third-party libraries in `vendor/` keep their own licenses (see the table above).
+- Not covered by the MIT License: the renderings of the camera in `img/` and the name “Folding Photo Camera”.
+  The 3D model itself is published on [MakerWorld](https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302)
+  under its own license.
+
 ---
 
 “Folding Photo Camera” and “Folding Photo Camera Print” by JR-Design (Jens Richter).
