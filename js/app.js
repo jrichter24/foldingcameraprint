@@ -499,6 +499,7 @@ function openMask(u) {
   $("#maskTitle").textContent = it.name;
   for (const k of SLIDERS) $("#" + k).value = maskItem[k];
   $("#visibleGroup").hidden = state.settings.photo !== 36;
+  $("#maskGrid").checked = !!state.settings.maskGrid; D.classList.toggle("show-grid", !!state.settings.maskGrid);
   showSliders();
   D.hidden = false;
   startCropper();
@@ -537,6 +538,7 @@ function place(view) {
   fitRatio = (T / (Math.min(g.W, g.H) / g.k) * g.bw) / cropper.getCanvasData().naturalWidth;
   const cb = D.querySelector(".cropper-crop-box");
   if (cb && !cb.querySelector(".visible-area")) { const v = document.createElement("div"); v.className = "visible-area"; cb.appendChild(v); }
+  if (cb && !cb.querySelector(".mask-grid")) cb.insertAdjacentHTML("beforeend", MASK_GRID);
   placing = false;
   syncZoom(); showDpi(); showTransform();
 }
@@ -585,6 +587,16 @@ function showSliders() {
 for (const k of SLIDERS) $("#" + k).oninput = showSliders;
 $("#slidersReset").onclick = () => { for (const k of SLIDERS) $("#" + k).value = 1; showSliders(); };
 $("#visible").onchange = (e) => D.classList.toggle("show-visible", e.target.checked);
+// grid over the mask: thirds (bright) and sixths (faint); remembered; shown briefly while straightening
+const MASK_GRID = `<svg class="mask-grid" viewBox="0 0 6 6" preserveAspectRatio="none" aria-hidden="true">
+  <g class="fine">${[1, 3, 5].map((k) => `<line x1="${k}" y1="0" x2="${k}" y2="6"/><line x1="0" y1="${k}" x2="6" y2="${k}"/>`).join("")}</g>
+  <g class="thirds">${[2, 4].map((k) => `<line x1="${k}" y1="0" x2="${k}" y2="6"/><line x1="0" y1="${k}" x2="6" y2="${k}"/>`).join("")}</g></svg>`;
+$("#maskGrid").onchange = (e) => { state.settings.maskGrid = e.target.checked; D.classList.toggle("show-grid", e.target.checked); save(); };
+let straightenTimer = 0;
+$("#angle").addEventListener("input", () => {
+  D.classList.add("straightening"); clearTimeout(straightenTimer);
+  straightenTimer = setTimeout(() => D.classList.remove("straightening"), 900);
+});
 function closeMask() { if (cropper) { cropper.destroy(); cropper = null; } D.hidden = true; maskItem = null; }
 $("#maskCancel").onclick = closeMask;
 $("#maskOk").onclick = () => {
