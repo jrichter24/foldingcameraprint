@@ -1,15 +1,20 @@
 # Folding Photo Camera Print
 
-Free web tool that turns any photos into a print-ready PDF with **square photos at exactly 36 × 36 mm**,
-the size used by the
-[Folding Photo Camera – Pop-out Album, No Glue](https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302)
-on MakerWorld. One camera holds **14 photos**.
-It also prints classic photo sizes such as **10 × 15 cm**, or any square or rectangle you set.
+**A free, complete photo print tool that runs entirely in your browser.** Add your photos, crop them, decorate them with
+stickers, text and frames, and get a print-ready PDF with every photo at exactly the right size – on any paper, from your
+own printer.
 
-**Runs entirely in the browser.** Photos are never uploaded: decoding, editing and PDF creation happen on your own device.
-It is a static website, so it can be hosted for free on GitHub Pages.
+It started as the companion tool for the
+[Folding Photo Camera – Pop-out Album, No Glue](https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302)
+on MakerWorld: by default it prints **square photos at exactly 36 × 36 mm**, and one camera holds **14 photos**.
+Today it prints just as well **classic photo prints** (9 × 13, 10 × 15, 11 × 15, 11 × 17, 13 × 18 cm) or **any size you set**.
+
+**Private by design.** Photos are never uploaded: decoding, editing and PDF creation happen on your own device.
+No account, no server, no cookies, no tracking.
 
 **▶ Use it online: <https://jrichter24.github.io/foldingcameraprint/>**
+
+![Folding Photo Camera](img/camera.jpg)
 
 ## Quickstart
 
@@ -25,36 +30,70 @@ It is a static website, so it can be hosted for free on GitHub Pages.
 Then: **1** add photos, **2** adjust the settings if you like (optional), **3** download the PDF and print it at
 **100 % / Actual size**.
 
-![Folding Photo Camera](img/camera.jpg)
-
 ![Folding Photo Camera Print – page layout with cut marks](preview/screenshot-tool.jpg)
+
+## What you can do
+
+| | |
+|---|---|
+| **Print any size** | 36 × 36 mm for the camera, photo prints from 9 × 13 to 13 × 18 cm, or your own square or rectangle |
+| **Fill the page** | Portrait and landscape photos, turned and mixed automatically so that as many as possible fit |
+| **Crop & adjust** | Mask in the shape of the print, zoom, rotate, straighten, flip, brightness, contrast, saturation, grid |
+| **Decorate** | Stickers, text in 7 fonts or your own font, your own PNG images, simple and realistic wood or metal frames |
+| **Cut cleanly** | Corner marks, cutting lines for a paper trimmer or outlines, and a check ruler for the print scale |
+| **Print right** | Exact sizes in the PDF, any paper from A6 to A3, Letter and Legal, printer compensation for dark printers |
 
 ## Features
 
-- Photos in any common format: JPG, PNG, WEBP, AVIF, GIF, BMP and HEIC/HEIF (iPhone, via a WebAssembly decoder
-  that is only loaded when needed). EXIF rotation is applied automatically.
-- **Formats:** 36 × 36 mm for the Folding Photo Camera (default), photo prints 9 × 13, 10 × 15, 11 × 15, 11 × 17 and 13 × 18 cm,
-  or your own square or rectangle. Rectangular photos are printed portrait or landscape like the picture (or as you choose),
-  and turned on the page so that as many as possible fit. **Layout:** Auto (most photos, also mixed portrait and landscape,
-  e.g. 3 × 10 × 15 cm on A4 with small margins), all portrait or all landscape.
-  **Photos per page:** as many as fit, or fewer, spread out for easier cutting.
-- **Mask:** drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely (straighten ±45°),
-  flip horizontally or vertically, adjust brightness, contrast and saturation. When rotating, the photo zooms in just
-  enough that no empty corners are printed. Shows the print resolution in dpi and, for 36 mm photos, the area that stays visible in the camera.
-- **Stickers & frame:** hearts, stars, sparkles, flowers and more, text (7 bundled fonts or your own font file: TTF, OTF, WOFF), your own PNG images with
-  transparency (e.g. a frame or a logo, can fill the whole print) and frames: simple (border, instant photo, line, rounded corners,
-  hearts, stars, dots) or realistic picture frames (oak, walnut, white wood, silver, gold, black) with moulding, light and mitred
-  corners. The wood and metal textures are computed in the browser, so they stay sharp at any size and need no image files. Move, resize and turn them with the mouse or two fingers. Everything is drawn into the print,
-  so the PDF holds one finished image per photo. Your own images stay in the browser for later prints.
-- **Image editor:** [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, text, drawing,
-  shapes, crop, flip and rotate.
+### Photos
+- Any common format: JPG, PNG, WEBP, AVIF, GIF, BMP and HEIC/HEIF (iPhone, via a WebAssembly decoder that is only
+  loaded when needed). EXIF rotation is applied automatically.
+- Photos, settings, your own stickers and fonts are kept in the browser (IndexedDB) until you remove them.
+- Drag tiles to reorder, or use the photo menu (click or tap a photo): crop & adjust, stickers & frame, image editor,
+  move, duplicate, remove.
+
+### Formats and layout
+- **Formats:** 36 × 36 mm for the Folding Photo Camera (default), photo prints 9 × 13, 10 × 15, 11 × 15, 11 × 17 and
+  13 × 18 cm, or your own square or rectangle.
+- **Portrait or landscape per photo:** like the picture (Auto) or as you choose.
+- **Layout:** Auto finds the layout with the most photos, also mixed portrait and landscape (e.g. 3 × 10 × 15 cm on A4
+  with small margins). Or all portrait, or all landscape.
+- **Photos per page:** as many as fit, or fewer, spread out evenly for easier cutting. If a number does not fit,
+  the tool names a paper size that would hold it.
 - **Paper sizes:** A3, A4, A5, A6, Letter, Legal, 4×6 in, 5×7 in, 10×15 cm, 13×18 cm, portrait or landscape,
   adjustable gap and margin, as many pages as needed.
+
+### Crop & adjust
+- Drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely
+  (straighten ±45°), flip horizontally or vertically. When rotating, the photo zooms in just enough that no empty
+  corners are printed.
+- Brightness, contrast and saturation; optional grid (thirds); the print resolution in dpi.
+- For 36 mm photos: the area that stays visible in the camera.
+
+### Stickers, text and frames
+- **Stickers:** hearts, stars, sparkles, flowers, sun, cloud, balloon, crown, speech bubble, smiley and more, in any colour.
+- **Text:** 7 bundled fonts (clean, handwritten, elegant, script, retro, poster, marker) or **your own font file**
+  (TTF, OTF, WOFF).
+- **Your own images:** PNG with transparency, e.g. a frame or a logo; can fill the whole print.
+- **Frames:** simple (border, instant photo, line, rounded corners, hearts, stars, dots) or **realistic picture frames**
+  (oak, walnut, white wood, silver, gold, black) with moulding, light and mitred corners. The wood and metal textures are
+  computed in the browser, so they stay sharp at any size. One click uses a frame for all photos.
+- Move, resize and turn with the mouse (wheel to resize, Shift + wheel to turn) or two fingers.
+- Everything is drawn into the print: **the PDF holds one finished image per photo.**
+
+### Image editor
+- [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, drawing, shapes, crop, flip and rotate.
+
+### Printing
 - **Cut marks:** corner marks, cutting lines for a paper trimmer and outlines. They can be combined and customised
   (length, offset, width, colour, dashed) and saved as your own presets. Marks never print over a photo.
+- **Check ruler** at the bottom of the page to verify the print scale.
 - **Printer compensation:** brightens the mid-tones of the PDF only, for printers that print too dark.
 - What you see is what you print: tiles, marks and layout on screen use the same code as the PDF.
-- Photos and layout are kept in the browser (IndexedDB) until you remove them. No server, no cookies, no tracking.
+
+### Works everywhere
+- Desktop and phone (touch: tap a photo for its menu, hold and drag to reorder, pinch stickers).
+- Online on GitHub Pages, offline by double-click, or on your own server / NAS.
 
 ![Mask](preview/screenshot-mask.jpg)
 
@@ -99,21 +138,24 @@ This serves the same static files with nginx at `http://<host>:8099`. Processing
 - Print at **100 % / Actual size**. Turn off “Fit to page”, otherwise the photos come out smaller.
   The PDF also asks the viewer not to scale (`PrintScaling: None`).
 - Measure the check ruler at the bottom of the page.
-- Print one page on plain paper first and test a photo in the strip.
+- Print one page on plain paper first. For the Folding Photo Camera, test a photo in the strip.
+- For photo prints, use photo paper and the photo quality setting of your printer.
 
 ## How it works
 
 | File | Purpose |
 |---|---|
 | `index.html`, `js/app.js`, `style.css` | User interface |
-| `js/core.js` | Decoding, browser storage, rendering, page layout, cut marks, PDF |
+| `js/core.js` | Decoding, browser storage, geometry, rendering, page layout, cut marks, PDF |
+| `js/deco.js` | Stickers, text, own images and frames (incl. the computed wood and metal textures) |
 | `about.html` | About page |
 | `config.js` | Settings |
 | `vendor/` | Third-party libraries with their license files |
 
-Mask, rotation and sliders are non-destructive and applied when rendering. The sliders use the formulas of CSS
-`brightness()`, `contrast()` and `saturate()`, so the live preview matches the PDF. Photos are rendered at 600 dpi
-for the PDF.
+Mask, rotation, sliders, stickers and frames are non-destructive and applied when rendering, in this order: photo,
+sliders, decoration, printer compensation. The sliders use the formulas of CSS `brightness()`, `contrast()` and
+`saturate()`, so the live preview matches the PDF. Photos are rendered for the PDF at up to 600 dpi (at least 300 dpi,
+not much more than the photo itself has).
 
 Browser support: current Chrome, Edge, Firefox and Safari.
 
