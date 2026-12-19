@@ -74,7 +74,7 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
   each with adjustable strength.
 - For 36 mm photos: the area that stays visible in the camera.
 
-![Crop & adjust with grid](preview/screenshot-mask.jpg)
+![Crop & adjust with grid and filters](preview/screenshot-mask.jpg)
 
 ### Stickers, text and frames
 - **Stickers:** hearts, stars, sparkles, flowers, sun, cloud, balloon, crown, speech bubble, smiley and more, in any colour.
