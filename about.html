@@ -12,7 +12,7 @@
   <a class="brand" href="index.html"><img src="img/camera-icon.jpg" alt=""><span>Folding Photo Camera Print</span></a>
   <nav>
     <a href="index.html">← Back to the tool</a>
-    <a class="gh" hidden target="_blank" rel="noopener">GitHub</a>
+    <a class="gh" hidden target="_blank" rel="noopener"><svg class="gh-icon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     <a class="mw" href="https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302" target="_blank" rel="noopener">Folding Photo Camera on MakerWorld ↗</a>
   </nav>
 </header>
@@ -40,12 +40,14 @@
   <h2>How to use it</h2>
   <ol>
     <li><b>Add photos</b>: 14 photos fill one camera. Any common format works: JPG, PNG, HEIC/HEIF from iPhone, WEBP, AVIF, TIFF … They do not need to be square.</li>
-    <li><b>Click a photo</b> to open its menu (crop &amp; adjust, image editor, move, duplicate, remove). <b>Crop &amp; adjust</b> places the square mask: drag and zoom the photo underneath, rotate it (90° steps or freely), flip it, adjust brightness,
-      contrast and saturation. The bright square is exactly what will be printed.
+    <li><b>Click a photo</b> to open its menu (crop &amp; adjust, image editor, move, duplicate, remove). <b>Crop &amp; adjust</b> places the mask: drag and zoom the photo underneath, rotate it (90° steps or freely), flip it, adjust brightness,
+      contrast and saturation. The bright area is exactly what will be printed. For rectangular formats, each photo is printed portrait or landscape like the picture (<b>Auto</b>), or as you choose.
       For 36 mm photos you can show the area that stays visible in the camera (about 32 × 34 mm: the frame covers 2 mm on the left, right and bottom, the top edge stays visible).</li>
     <li><b>✎ Image editor</b> (TOAST UI) for filters, text, drawing and shapes.</li>
-    <li>Choose <b>paper size</b>, orientation, photo size, gap, margin and <b>cut marks</b>. Corner marks, cutting lines for a paper
-      trimmer and outlines can be combined, customised and saved as your own presets.</li>
+    <li>Optional <b>settings</b>: paper size and orientation, the <b>format</b> (36 × 36 mm for the camera, photo prints 9 × 13, 10 × 15, 11 × 15,
+      11 × 17 and 13 × 18 cm, or your own square or rectangle), <b>photos per page</b> (as many as fit, or fewer with more space for cutting),
+      gap, margin and <b>cut marks</b>. <b>Layout</b>: Auto finds the layout with the most photos (also mixed portrait and landscape), or choose all portrait or all landscape.
+      Corner marks, cutting lines for a paper trimmer and outlines can be combined, customised and saved as your own presets.</li>
     <li><b>Download PDF</b> and print it at <b>100 % / Actual size</b>. Measure the check ruler at the bottom to verify the scale.</li>
   </ol>
 
@@ -65,7 +67,7 @@
   <h2>Open-source components</h2>
   <table>
     <tr><th>Component</th><th>Used for</th><th>License</th></tr>
-    <tr><td><a href="https://github.com/fengyuanchen/cropperjs" target="_blank" rel="noopener">Cropper.js</a> 1.6.2</td><td>Square mask, zoom, rotation</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/fengyuanchen/cropperjs" target="_blank" rel="noopener">Cropper.js</a> 1.6.2</td><td>Mask, zoom, rotation</td><td>MIT</td></tr>
     <tr><td><a href="https://github.com/nhn/tui.image-editor" target="_blank" rel="noopener">TOAST UI Image Editor</a> 3.15.3</td><td>Image editor (includes Fabric.js)</td><td>MIT</td></tr>
     <tr><td><a href="https://github.com/nhn/tui.color-picker" target="_blank" rel="noopener">TOAST UI Color Picker</a> 2.2.8</td><td>Colour picker in the editor</td><td>MIT</td></tr>
     <tr><td><a href="https://github.com/SortableJS/Sortable" target="_blank" rel="noopener">SortableJS</a> 1.15.6</td><td>Drag &amp; drop sorting</td><td>MIT</td></tr>

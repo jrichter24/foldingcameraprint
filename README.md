@@ -4,6 +4,7 @@ Free web tool that turns any photos into a print-ready PDF with **square photos 
 the size used by the
 [Folding Photo Camera – Pop-out Album, No Glue](https://makerworld.com/en/models/3840333-folding-photo-camera-pop-out-album-no-glue#profileId-4436302)
 on MakerWorld. One camera holds **14 photos**.
+It also prints classic photo sizes such as **10 × 15 cm**, or any square or rectangle you set.
 
 **Runs entirely in the browser.** Photos are never uploaded: decoding, editing and PDF creation happen on your own device.
 It is a static website, so it can be hosted for free on GitHub Pages.
@@ -32,20 +33,25 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 
 - Photos in any common format: JPG, PNG, WEBP, AVIF, GIF, BMP and HEIC/HEIF (iPhone, via a WebAssembly decoder
   that is only loaded when needed). EXIF rotation is applied automatically.
-- **Square mask:** drag and zoom the photo under a fixed square, rotate in 90° steps or freely (straighten ±45°),
+- **Formats:** 36 × 36 mm for the Folding Photo Camera (default), photo prints 9 × 13, 10 × 15, 11 × 15, 11 × 17 and 13 × 18 cm,
+  or your own square or rectangle. Rectangular photos are printed portrait or landscape like the picture (or as you choose),
+  and turned on the page so that as many as possible fit. **Layout:** Auto (most photos, also mixed portrait and landscape,
+  e.g. 3 × 10 × 15 cm on A4 with small margins), all portrait or all landscape.
+  **Photos per page:** as many as fit, or fewer, spread out for easier cutting.
+- **Mask:** drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely (straighten ±45°),
   flip horizontally or vertically, adjust brightness, contrast and saturation. When rotating, the photo zooms in just
   enough that no empty corners are printed. Shows the print resolution in dpi and, for 36 mm photos, the area that stays visible in the camera.
 - **Image editor:** [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, text, drawing,
   shapes, crop, flip and rotate.
 - **Paper sizes:** A3, A4, A5, A6, Letter, Legal, 4×6 in, 5×7 in, 10×15 cm, 13×18 cm, portrait or landscape,
-  adjustable photo size, gap and margin, as many pages as needed.
+  adjustable gap and margin, as many pages as needed.
 - **Cut marks:** corner marks, cutting lines for a paper trimmer and outlines. They can be combined and customised
   (length, offset, width, colour, dashed) and saved as your own presets. Marks never print over a photo.
 - **Printer compensation:** brightens the mid-tones of the PDF only, for printers that print too dark.
 - What you see is what you print: tiles, marks and layout on screen use the same code as the PDF.
 - Photos and layout are kept in the browser (IndexedDB) until you remove them. No server, no cookies, no tracking.
 
-![Square mask](preview/screenshot-mask.jpg)
+![Mask](preview/screenshot-mask.jpg)
 
 ## Publish on GitHub Pages (free)
 

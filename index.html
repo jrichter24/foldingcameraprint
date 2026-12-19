@@ -35,12 +35,23 @@
       <label class="row" title="Distance from the paper edge. Most printers need at least 3–5 mm.">Margin <span class="num"><input id="margin" type="number" min="0" max="50" step="0.5"> mm</span></label>
 
       <p class="section">Photos</p>
-      <label class="row" title="36 mm fits the Folding Photo Camera">Size <span class="num"><small id="photoIn"></small><input id="photo" type="number" min="10" max="200" step="0.5"> mm</span></label>
+      <label class="row" title="Size of the printed photos">Format <span class="num"><select id="format">
+        <optgroup label="Folding Photo Camera"><option value="camera">36 × 36 mm</option></optgroup>
+        <optgroup label="Photo prints"><option value="9x13">9 × 13 cm</option><option value="10x15">10 × 15 cm</option>
+          <option value="11x15">11 × 15 cm</option><option value="11x17">11 × 17 cm</option><option value="13x18">13 × 18 cm</option></optgroup>
+        <optgroup label="Custom"><option value="square">Square …</option><option value="rect">Rectangle …</option></optgroup>
+      </select></span></label>
+      <label class="row" id="rowSquare" hidden>Size <span class="num"><small id="photoIn"></small><input id="photo" type="number" min="10" max="300" step="0.5"> mm</span></label>
+      <div class="row" id="rowRect" hidden><span>Size</span><span class="num"><input id="rectW" type="number" min="10" max="400" step="1" aria-label="Width in mm"> ×
+        <input id="rectH" type="number" min="10" max="400" step="1" aria-label="Height in mm"> mm</span></div>
       <div id="cameraSize" class="camera-size">
         <span class="ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
           <span><b>36 × 36 mm</b><br>Size for the Folding Photo Camera, which holds 14 photos</span></span>
         <button id="use36" type="button" class="use36"><b>Use 36 × 36 mm</b><br>Size for the Folding Photo Camera</button>
       </div>
+      <label class="row" id="rowSlots" title="How the photos lie on the page. Auto finds the layout with the most photos, also mixed (portrait and landscape)." hidden>Layout <select id="slots">
+        <option value="auto">Auto (most photos)</option><option value="portrait">All portrait</option><option value="landscape">All landscape</option></select></label>
+      <label class="row" title="Fewer photos per page are spread out evenly, with more space for cutting">Per page <select id="perPage"></select></label>
       <label class="row">Gap <span class="num"><input id="gap" type="number" min="0" max="50" step="0.5"> mm</span></label>
       <div class="row">
         <label for="markPreset">Cut marks</label>
@@ -77,7 +88,11 @@
         <span>About &amp; how to use</span>
         <svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
-      <div class="foot-links"><a class="gh" hidden target="_blank" rel="noopener">GitHub</a></div>
+      <a class="about-btn gh" hidden target="_blank" rel="noopener" title="Source code, issues and updates">
+        <svg class="gh-icon" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>Source code on GitHub</span>
+        <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+      </a>
     </div>
   </aside>
 
@@ -191,6 +206,12 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8l5-5 5 5z"/><path d="M7 16l5 5 5-5z"/></svg></button>
         <button id="cropReset" title="Fit the whole photo into the mask">Fit</button>
       </div>
+      <div id="orientGroup" class="orient-row" hidden>
+        <span class="orient-label">Print as <small id="orientNow"></small></span>
+        <div class="seg" role="group" aria-label="Orientation of this print">
+          <button data-orient="auto" title="Like the photo: portrait photos portrait, landscape photos landscape">Auto</button>
+          <button data-orient="portrait">Portrait</button><button data-orient="landscape">Landscape</button></div>
+      </div>
       <div class="angle-row">
         <label for="angle">Straighten</label><output id="angleOut">0.0°</output>
         <input id="angle" type="range" min="-45" max="45" step="0.1" value="0">
@@ -198,7 +219,7 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v5h5"/><path d="M3.5 9A8.5 8.5 0 1 1 5 17.5"/></svg></button>
       </div>
       <label class="check"><input id="maskGrid" type="checkbox"> Show grid</label>
-      <p class="small">Drag the photo, zoom with the mouse wheel. The bright square is exactly what will be printed. When rotating, the photo zooms in just enough to keep the corners filled.</p>
+      <p class="small">Drag the photo, zoom with the mouse wheel. The bright area is exactly what will be printed. When rotating, the photo zooms in just enough to keep the corners filled.</p>
       <p id="dpi" class="small"></p>
     </div>
     <div class="group sliders">

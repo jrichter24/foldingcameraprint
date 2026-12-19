@@ -64,6 +64,7 @@ button:disabled { opacity: .45; cursor: default; }
 .section { margin: 18px 8px 4px; color: var(--faint); font-size: 12.5px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
 .row:hover { background: var(--hover); }
+.row[hidden] { display: none; }
 .row select { border: 0; background: transparent; text-align: right; color: #444; cursor: pointer; max-width: 150px; padding: 4px 0; }
 .row .num { display: flex; align-items: center; gap: 6px; color: #444; }
 .row .num small { color: #9a9a9a; font-size: 12px; }
@@ -78,6 +79,16 @@ button:disabled { opacity: .45; cursor: default; }
 .camera-size.is36 .use36 { display: none; }
 .camera-size b { font-weight: 600; white-space: nowrap; }
 .marks-ctl { display: flex; align-items: center; gap: 2px; }
+.row .num input#rectW, .row .num input#rectH { width: 46px; }
+.row #format { max-width: 120px; }
+.limit-note { margin: 2px 0 0; color: var(--danger); font-size: 12.5px; }
+/* mask: print orientation (rectangular formats) */
+.orient-row { display: flex; flex-direction: column; gap: 6px; }
+.orient-label small { color: var(--faint); margin-left: 4px; }
+.seg { display: flex; border: 1px solid #e2e0dc; border-radius: 18px; overflow: hidden; }
+.mask-panel .seg button { flex: 1; border: 0; border-radius: 0; height: 32px; padding: 0 8px; font-size: 13px; }
+.mask-panel .seg button + button { border-left: 1px solid #e2e0dc; }
+.mask-panel .seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
 .marks-ctl select { max-width: 130px; }
 .icon { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: #555; }
 .icon:hover { background: #e4e2dd; }
@@ -100,9 +111,11 @@ button:disabled { opacity: .45; cursor: default; }
 .about-btn .arrow { color: var(--faint); }
 .about-btn:hover { border-color: #d9d6d0; }
 .about-btn:hover .arrow { color: var(--text); }
+.about-btn[hidden] { display: none; }
 .foot-links:has(.gh[hidden]) { display: none; }
 .foot-links { display: flex; justify-content: space-between; padding: 4px 8px; font-size: 12.5px; }
-.foot-links a { color: var(--faint); text-decoration: none; }
+.foot-links a { color: var(--faint); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.gh-icon { flex: none; }
 .foot-links a:hover { color: var(--text); }
 
 /* top bar + pages */
@@ -124,7 +137,7 @@ button:disabled { opacity: .45; cursor: default; }
 .marks-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .marks-layer text { font-family: Helvetica, Arial, sans-serif; stroke: none; }
 .grid { position: absolute; display: grid; }
-.tile, .empty { position: relative; aspect-ratio: 1; }
+.tile, .empty { position: relative; aspect-ratio: var(--slot-ratio, 1); }
 .tile { cursor: pointer; background: #f3f2ef; }
 .tile img { width: 100%; height: 100%; display: block; }
 @media (hover: hover) { .tile:hover { outline: 2px solid var(--accent); outline-offset: 1px; } }
@@ -136,6 +149,7 @@ button:disabled { opacity: .45; cursor: default; }
 .tile .actions button:hover { background: #fff; transform: scale(1.08); }
 .tile.loading img { opacity: .4; }
 .tile.selected { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.tile .turned { position: absolute; right: 3px; bottom: 3px; font-size: 10px; background: rgba(255,255,255,.92); color: var(--text); padding: 0 5px; border-radius: 4px; }
 .tile .warn { position: absolute; left: 3px; bottom: 3px; font-size: 10px; background: var(--danger); color: #fff; padding: 0 4px; border-radius: 4px; }
 .empty { border: 1px dashed #dcdad5; display: flex; align-items: center; justify-content: center; color: #c4c1bb; font-size: 18px; cursor: pointer; }
 .empty:hover { border-color: var(--accent); color: var(--accent); }
@@ -339,7 +353,8 @@ body.dragging #dropzone { display: flex; }
 /* about page */
 .about-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; flex-wrap: wrap; }
 .about-top nav { display: flex; gap: 20px; font-size: 13.5px; }
-.about-top nav a { text-decoration: none; color: var(--muted); }
+.about-top nav a { text-decoration: none; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.about-top nav a[hidden] { display: none; }
 .about-top nav a:hover { color: var(--text); }
 .about-top nav a.mw { color: var(--brown); font-weight: 500; }
 .about { max-width: 880px; margin: 0 auto; padding: 24px 22px 60px; line-height: 1.6; }

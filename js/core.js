@@ -14,6 +14,67 @@
     "Photo 10×15 cm": [100, 150], "Photo 13×18 cm": [130, 180],
   };
 
+  // Photo formats: A = short side, B = long side (mm). "square" and "rect" are set by the user.
+  const FORMATS = {
+    camera: { label: "36 × 36 mm", A: 36, B: 36 },
+    "9x13": { label: "9 × 13 cm", A: 90, B: 130 },
+    "10x15": { label: "10 × 15 cm", A: 100, B: 150 },
+    "11x15": { label: "11 × 15 cm", A: 110, B: 150 },
+    "11x17": { label: "11 × 17 cm", A: 110, B: 170 },
+    "13x18": { label: "13 × 18 cm", A: 130, B: 180 },
+  };
+
+  // ------------------------------------------------------------ geometry (also used by the mask in app.js)
+  // "Box" = bounding box of the flipped and rotated photo: the coordinate space of the stored crop (like Cropper.js).
+  // "View" = what is under the mask, in photo pixels: centre (px, py), width w and height h (w / h = aspect of the print).
+  function geo(it) {
+    const W = it.w, H = it.h, deg = (it.rotation || 0) + (it.angle || 0), r = deg * Math.PI / 180;
+    let c = Math.cos(r), s = Math.sin(r);
+    if (Math.abs(c) < 1e-12) c = 0; if (Math.abs(s) < 1e-12) s = 0;
+    const ac = Math.abs(c), as = Math.abs(s);
+    return { W, H, deg, c, s, ac, as, k: ac + as, bw: W * ac + H * as, bh: W * as + H * ac, fx: it.flipH ? -1 : 1, fy: it.flipV ? -1 : 1 };
+  }
+  function toBox(g, px, py) {
+    const dx = (px - g.W / 2) * g.fx, dy = (py - g.H / 2) * g.fy;
+    return [g.c * dx - g.s * dy + g.bw / 2, g.s * dx + g.c * dy + g.bh / 2];
+  }
+  function fromBox(g, X, Y) {
+    const u = X - g.bw / 2, v = Y - g.bh / 2;
+    return [(g.c * u + g.s * v) * g.fx + g.W / 2, (-g.s * u + g.c * v) * g.fy + g.H / 2];
+  }
+  // largest view of aspect a (= w / h) that fits on the rotated photo
+  function maxView(g, a) {
+    const h = Math.min(g.W / (a * g.ac + g.as), g.H / (a * g.as + g.ac));
+    return { w: a * h, h };
+  }
+  // stored crop -> view of aspect a; a crop of another aspect keeps its centre and area (e.g. after a format change)
+  function cropToView(g, cr, a = 1) {
+    if (!cr) { const m = maxView(g, a); return { px: g.W / 2, py: g.H / 2, w: m.w, h: m.h }; }
+    const cw = cr.w * g.bw, ch = cr.h * g.bh, [px, py] = fromBox(g, cr.x * g.bw + cw / 2, cr.y * g.bh + ch / 2);
+    const h = Math.sqrt(cw * ch / a);
+    return { px, py, w: a * h, h };
+  }
+  function viewToCrop(g, v) {
+    const [X, Y] = toBox(g, v.px, v.py);
+    return { x: (X - v.w / 2) / g.bw, y: (Y - v.h / 2) / g.bh, w: v.w / g.bw, h: v.h / g.bh };
+  }
+  // keep the whole mask on the photo (no empty corners): limit the size, then push the centre back inside
+  function coverView(g, v) {
+    const a = v.w / v.h, f = Math.min(1, maxView(g, a).h / v.h), w = v.w * f, h = v.h * f;
+    const ex = (w * g.ac + h * g.as) / 2, ey = (w * g.as + h * g.ac) / 2;
+    const cl = (x, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(Math.max(x, lo), hi);
+    return { px: cl(v.px, ex, g.W - ex), py: cl(v.py, ey, g.H - ey), w, h };
+  }
+  // orientation of one photo in a format: "square", or "portrait"/"landscape" (auto = like the photo after 90° turns)
+  function itemOrient(item, A, B) {
+    if (Math.abs(A - B) < 1e-9) return "square";
+    if (item.orient === "portrait" || item.orient === "landscape") return item.orient;
+    const turned = ((item.rotation || 0) % 180) !== 0, w = turned ? item.h : item.w, h = turned ? item.w : item.h;
+    return w > h ? "landscape" : "portrait";
+  }
+  // printed size of one photo in mm, in its own orientation
+  function itemSize(item, A, B) { return itemOrient(item, A, B) === "landscape" ? { w: B, h: A } : { w: A, h: B }; }
+
   // ------------------------------------------------------------ storage (IndexedDB)
   let dbPromise = null;
   function db() {
@@ -136,43 +197,43 @@
     }
   }
 
-  /** Render one item as a square canvas of px × px (flip, rotation, mask, sliders, optional printer gamma).
-      The crop is stored in the bounding box of the flipped and rotated photo, like Cropper.js uses it. */
-  async function render(item, blob, px, gamma = 1) {
+  /** Render one item as a canvas of pxW × pxH (flip, rotation, mask, sliders, optional printer gamma).
+      turn = true: the result is turned 90° clockwise (a landscape photo in a portrait slot, or the other way round). */
+  async function render(item, blob, pxW, pxH, gamma = 1, turn = false) {
     const bmp = await createImageBitmap(blob);
-    const W = bmp.width, H = bmp.height;
-    const deg = (item.rotation || 0) + (item.angle || 0), r = deg * Math.PI / 180;
-    let c = Math.cos(r), s0 = Math.sin(r);
-    if (Math.abs(c) < 1e-12) c = 0; if (Math.abs(s0) < 1e-12) s0 = 0;
-    const ac = Math.abs(c), as = Math.abs(s0), bw = W * ac + H * as, bh = W * as + H * ac;
-    const fx = item.flipH ? -1 : 1, fy = item.flipV ? -1 : 1;
-    let s, x0, y0;
-    if (!item.crop) { s = Math.min(W, H) / (ac + as); x0 = (bw - s) / 2; y0 = (bh - s) / 2; }
-    else {
-      const cr = item.crop; s = Math.max(1, Math.min(cr.w * bw, cr.h * bh));
-      x0 = Math.min(Math.max(0, cr.x * bw), bw - s); y0 = Math.min(Math.max(0, cr.y * bh), bh - s);
-    }
-    const k = px / s;
-    // pre-scale the whole photo so the crop ends up at about px (good quality for big reductions)
+    const g = geo({ ...item, w: bmp.width, h: bmp.height }), W = g.W, H = g.H, a = pxW / pxH;
+    const v = coverView(g, cropToView(g, item.crop, a)), [X, Y] = toBox(g, v.px, v.py);
+    const x0 = X - v.w / 2, y0 = Y - v.h / 2, k = pxW / v.w;
+    // pre-scale the whole photo so the crop ends up at about the output size (good quality for big reductions)
     let img = bmp;
     if (k < 0.5) { const c0 = canvas(W, H); c0.getContext("2d").drawImage(bmp, 0, 0); img = scaleTo(c0, W * k, H * k); }
-    const out = canvas(px, px), x = out.getContext("2d");
+    const out = canvas(pxW, pxH), x = out.getContext("2d");
     x.imageSmoothingQuality = "high";
-    x.fillStyle = "#fff"; x.fillRect(0, 0, px, px);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, pxW, pxH);
     x.scale(k, k);                       // box coordinates -> output pixels
     x.translate(-x0, -y0);
-    x.translate(bw / 2, bh / 2);         // box = R · F · (p − centre) + box centre
-    x.rotate(r);
-    x.scale(fx, fy);
+    x.translate(g.bw / 2, g.bh / 2);     // box = R · F · (p − centre) + box centre
+    x.rotate(g.deg * Math.PI / 180);
+    x.scale(g.fx, g.fy);
     x.translate(-W / 2, -H / 2);
     x.drawImage(img, 0, 0, img.width, img.height, 0, 0, W, H);
     if (bmp.close) bmp.close();
     const b = item.brightness ?? 1, ct = item.contrast ?? 1, sa = item.saturation ?? 1;
     if (b !== 1 || ct !== 1 || sa !== 1 || gamma !== 1) {
       x.setTransform(1, 0, 0, 1, 0, 0);
-      const d = x.getImageData(0, 0, px, px); adjust(d.data, b, ct, sa, gamma); x.putImageData(d, 0, 0);
+      const d = x.getImageData(0, 0, pxW, pxH); adjust(d.data, b, ct, sa, gamma); x.putImageData(d, 0, 0);
     }
-    return out;
+    if (!turn) return out;
+    const t = canvas(pxH, pxW), tx = t.getContext("2d");
+    tx.translate(pxH, 0); tx.rotate(Math.PI / 2); tx.drawImage(out, 0, 0);
+    return t;
+  }
+  /** What a slot shows for one item: size of the photo in mm, whether it is turned, and the slot size. */
+  function slotFit(item, lay, slot) {
+    const sz = itemSize(item, lay.A, lay.B), o = itemOrient(item, lay.A, lay.B);
+    const slotPortrait = slot.h > slot.w + 1e-9, slotLandscape = slot.w > slot.h + 1e-9;
+    const turn = (o === "landscape" && slotPortrait) || (o === "portrait" && slotLandscape);
+    return { w: sz.w, h: sz.h, turn };
   }
 
   // ------------------------------------------------------------ layout and cut marks (mm, origin top left)
@@ -183,10 +244,10 @@
   function clipSegment(x1, y1, x2, y2, rects, tol) {
     const hor = Math.abs(y1 - y2) < 1e-9;
     let pieces = [hor ? [Math.min(x1, x2), Math.max(x1, x2)] : [Math.min(y1, y2), Math.max(y1, y2)]];
-    for (const [rx, ry, s] of rects) {
+    for (const [rx, ry, rw, rh] of rects) {
       let lo, hi;
-      if (hor) { if (!(ry - tol < y1 && y1 < ry + s + tol)) continue; lo = rx - tol; hi = rx + s + tol; }
-      else { if (!(rx - tol < x1 && x1 < rx + s + tol)) continue; lo = ry - tol; hi = ry + s + tol; }
+      if (hor) { if (!(ry - tol < y1 && y1 < ry + rh + tol)) continue; lo = rx - tol; hi = rx + rw + tol; }
+      else { if (!(rx - tol < x1 && x1 < rx + rw + tol)) continue; lo = ry - tol; hi = ry + rh + tol; }
       const next = [];
       for (const [p, q] of pieces) {
         if (hi <= p || lo >= q) { next.push([p, q]); continue; }
@@ -197,28 +258,28 @@
     }
     return pieces.filter(([p, q]) => q - p > 0.05).map(([p, q]) => hor ? [p, y1, q, y1] : [x1, p, x1, q]);
   }
-  function cutLines(slots, S, W, H, marks) {
-    const rects = slots.map((s) => [s.x, s.y, S]), lines = [];
+  function cutLines(slots, W, H, marks) {
+    const rects = slots.map((s) => [s.x, s.y, s.w, s.h]), lines = [];
     for (const m of marks) {
       const tol = m.width / 2 + 0.1, segs = [];
       if (m.type === "corners") {
-        rects.forEach(([x, y], i) => {
+        rects.forEach(([x, y, SW, SH], i) => {
           const others = rects.filter((_, j) => j !== i);
-          for (const [cx, sx] of [[x, -1], [x + S, 1]]) for (const [cy, sy] of [[y, -1], [y + S, 1]]) {
+          for (const [cx, sx] of [[x, -1], [x + SW, 1]]) for (const [cy, sy] of [[y, -1], [y + SH, 1]]) {
             segs.push(...clipSegment(cx + sx * m.offset, cy, cx + sx * (m.offset + m.length), cy, others, tol));
             segs.push(...clipSegment(cx, cy + sy * m.offset, cx, cy + sy * (m.offset + m.length), others, tol));
           }
         });
       } else if (m.type === "outline") {
-        rects.forEach(([x, y], i) => {
+        rects.forEach(([x, y, SW, SH], i) => {
           const others = rects.filter((_, j) => j !== i), o = m.offset;
-          const a = x - o, b = y - o, c = x + S + o, d = y + S + o;
+          const a = x - o, b = y - o, c = x + SW + o, d = y + SH + o;
           for (const sg of [[a, b, c, b], [a, d, c, d], [a, b, a, d], [c, b, c, d]]) segs.push(...clipSegment(...sg, others, tol));
         });
       } else if (m.type === "lines") {
         const r4 = (v) => Math.round(v * 1e4) / 1e4;
-        const xs = [...new Set(rects.flatMap(([x]) => [r4(x), r4(x + S)]))].sort((a, b) => a - b);
-        const ys = [...new Set(rects.flatMap(([, y]) => [r4(y), r4(y + S)]))].sort((a, b) => a - b);
+        const xs = [...new Set(rects.flatMap(([x, , w]) => [r4(x), r4(x + w)]))].sort((a, b) => a - b);
+        const ys = [...new Set(rects.flatMap(([, y, , h]) => [r4(y), r4(y + h)]))].sort((a, b) => a - b);
         for (const x of xs) segs.push(...clipSegment(x, 0, x, H, rects, tol));
         for (const y of ys) segs.push(...clipSegment(0, y, W, y, rects, tol));
       }
@@ -226,24 +287,104 @@
     }
     return lines;
   }
+  /** lay: paper, orientation, A, B (format, mm), label, gap_mm, margin_mm, ruler, marks, per_page (0 = as many as fit),
+      slots ("auto" | "portrait" | "landscape"), prefer ("portrait"/"landscape": used when two layouts hold the same number).
+      A page holds one or two blocks; a block is a grid of slots that all have the same orientation.
+      Auto tries all portrait, all landscape and mixed (a block of each, one above the other or side by side). */
   function computeLayout(lay, count) {
-    const [W, H] = pageSize(lay), S = +lay.photo_mm, G = +lay.gap_mm, M = +lay.margin_mm;
-    const bottom = M + (lay.ruler ? RULER_SPACE : 0);
-    const cols = Math.floor((W - 2 * M + G + 1e-9) / (S + G)), rows = Math.floor((H - M - bottom + G + 1e-9) / (S + G));
-    const res = { width: W, height: H, cols, rows, per_page: Math.max(0, cols * rows), photo_mm: S, gap_mm: G, pages: [], ruler: null, error: null };
-    if (cols < 1 || rows < 1) {
-      res.error = `A ${S} mm photo does not fit on ${lay.paper} ${lay.orientation} with ${M} mm margins.`;
+    const [W, H] = pageSize(lay), A = +lay.A, B = +lay.B, G = +lay.gap_mm, M = +lay.margin_mm;
+    const bottom = M + (lay.ruler ? RULER_SPACE : 0), availW = W - 2 * M, availH = H - M - bottom;
+    const n = (len, size) => Math.max(0, Math.floor((len + G + 1e-9) / (size + G)));
+    const ext = (k, size, gap = G) => k * size + (k - 1) * gap;
+    const square = Math.abs(A - B) < 1e-9;
+    const P = { o: "portrait", sw: A, sh: B }, Ls = { o: "landscape", sw: B, sh: A };
+    const mode = square ? "portrait" : (lay.slots || "auto");
+    const kinds = mode === "portrait" ? [P] : mode === "landscape" ? [Ls] : [P, Ls];
+    // candidate layouts: [{dir, blocks: [{o, sw, sh, cols, rows}]}]
+    const cands = [];
+    for (const k of kinds) cands.push({ dir: "v", blocks: [{ ...k, cols: n(availW, k.sw), rows: n(availH, k.sh) }] });
+    if (mode === "auto" && !square) {
+      for (const [k1, k2] of [[P, Ls], [Ls, P]]) {
+        for (let r1 = 1; r1 <= n(availH, k1.sh); r1++) {          // one above the other
+          const c1 = n(availW, k1.sw), rest = availH - ext(r1, k1.sh) - G;
+          const c2 = n(availW, k2.sw), r2 = rest > 0 ? n(rest, k2.sh) : 0;
+          if (c1 && c2 && r2) cands.push({ dir: "v", blocks: [{ ...k1, cols: c1, rows: r1 }, { ...k2, cols: c2, rows: r2 }] });
+        }
+        for (let c1 = 1; c1 <= n(availW, k1.sw); c1++) {          // side by side
+          const r1 = n(availH, k1.sh), rest = availW - ext(c1, k1.sw) - G;
+          const r2 = n(availH, k2.sh), c2 = rest > 0 ? n(rest, k2.sw) : 0;
+          if (r1 && r2 && c2) cands.push({ dir: "h", blocks: [{ ...k1, cols: c1, rows: r1 }, { ...k2, cols: c2, rows: r2 }] });
+        }
+      }
+    }
+    const total = (c) => c.blocks.reduce((t, b) => t + b.cols * b.rows, 0);
+    const prefScore = (c) => c.blocks.reduce((t, b) => t + (b.o === lay.prefer ? b.cols * b.rows : 0), 0);
+    // most photos; then fewer blocks (simpler to cut); then the orientation most photos have
+    cands.sort((a, b) => total(b) - total(a) || a.blocks.length - b.blocks.length || prefScore(b) - prefScore(a));
+    const best = cands[0], max = best ? total(best) : 0;
+    const res = { width: W, height: H, label: lay.label, max_per_page: max, per_page: max, blocks: [], pages: [],
+                  ruler: null, error: null, limited: false, mixed: false };
+    if (max < 1) {
+      res.error = `A ${lay.label} photo does not fit on ${lay.paper} ${lay.orientation} with ${M} mm margins` +
+        (mode === "auto" ? "." : ` (${mode}).`);
       return res;
     }
-    const gw = cols * S + (cols - 1) * G, gh = rows * S + (rows - 1) * G;
-    const ox = (W - gw) / 2, oy = M + (H - M - bottom - gh) / 2;
-    res.origin_x = ox; res.origin_y = oy;
+    const want = Math.max(0, Math.round(+lay.per_page || 0));
+    let chosen = best, spread = null;
+    if (want && want < max) {
+      // fewer photos per page: if one orientation holds them, the smallest grid, spread evenly (more space for cutting)
+      const uni = cands.filter((c) => c.blocks.length === 1 && total(c) >= want)[0];
+      if (uni) {
+        const b0 = uni.blocks[0];
+        for (let c = 1; c <= b0.cols; c++) {
+          const r = Math.ceil(want / c); if (r > b0.rows) continue;
+          const sx = (availW - c * b0.sw) / (c + 1), sy = (availH - r * b0.sh) / (r + 1);
+          const cand = { c, r, waste: c * r - want, space: Math.min(sx, sy) };
+          if (!spread || cand.waste < spread.waste || (cand.waste === spread.waste && cand.space > spread.space)) spread = cand;
+        }
+        chosen = { dir: "v", blocks: [{ ...b0, cols: spread.c, rows: spread.r }] };
+      }
+      res.per_page = want;
+    } else if (want > max) {
+      res.limited = true; res.wanted = want;
+      // smallest common paper that would hold the wanted number (same family first)
+      const order = /^A\d/.test(lay.paper) ? ["A6", "A5", "A4", "A3", "Letter", "Legal"] : ["Letter", "Legal", "A3", "A6", "A5", "A4"];
+      for (const paper of order) {
+        if (PAPERS[paper][0] * PAPERS[paper][1] <= W * H + 1e-9) continue;
+        for (const orientation of ["portrait", "landscape"]) {
+          const t = computeLayout({ ...lay, paper, orientation, per_page: 0 }, 0);
+          if (!t.error && t.max_per_page >= want) { res.suggest = `${paper} ${orientation}`; break; }
+        }
+        if (res.suggest) break;
+      }
+    }
+    // place the blocks: the whole group centred in the printable area
+    const bl = chosen.blocks.map((b) => {
+      const one = chosen.blocks.length === 1 && spread;
+      const gx = one && b.cols > 1 ? Math.max(G, (availW - b.cols * b.sw) / (b.cols + 1)) : G;
+      const gy = one && b.rows > 1 ? Math.max(G, (availH - b.rows * b.sh) / (b.rows + 1)) : G;
+      return { ...b, gx, gy, bw: ext(b.cols, b.sw, gx), bh: ext(b.rows, b.sh, gy) };
+    });
+    if (chosen.dir === "v") {
+      let y = M + (availH - (bl.reduce((t, b) => t + b.bh, 0) + G * (bl.length - 1))) / 2;
+      for (const b of bl) { b.x = (W - b.bw) / 2; b.y = y; y += b.bh + G; }
+    } else {
+      let x = (W - (bl.reduce((t, b) => t + b.bw, 0) + G * (bl.length - 1))) / 2;
+      for (const b of bl) { b.x = x; b.y = M + (availH - b.bh) / 2; x += b.bw + G; }
+    }
+    // cells in reading order: block by block, row by row (only as many as per page)
+    const cells = [];
+    for (const [bi, b] of bl.entries()) for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++)
+      cells.push({ x: b.x + c * (b.sw + b.gx), y: b.y + r * (b.sh + b.gy), w: b.sw, h: b.sh, block: bi });
+    cells.length = Math.min(cells.length, res.per_page);
+    bl.forEach((b, bi) => { b.n = cells.filter((c) => c.block === bi).length; });
+    res.blocks = bl.filter((b) => b.n > 0); res.mixed = res.blocks.length > 1;
+    res.slot_long = Math.max(...res.blocks.map((b) => Math.max(b.sw, b.sh)));
     if (lay.ruler) { const len = W - 2 * M >= 104 ? 100 : 50; res.ruler = { x: (W - len) / 2, y: H - M - 7, length: len }; }
-    const per = cols * rows, pages = Math.max(1, Math.ceil(count / per));
+    const per = res.per_page, pages = Math.max(1, Math.ceil(count / per));
     for (let p = 0; p < pages; p++) {
-      const n = count ? Math.min(per, count - p * per) : 0, slots = [];
-      for (let k = 0; k < n; k++) slots.push({ x: ox + (k % cols) * (S + G), y: oy + Math.floor(k / cols) * (S + G) });
-      res.pages.push({ slots, lines: cutLines(slots, S, W, H, lay.marks || []) });
+      const k = count ? Math.min(per, count - p * per) : 0, slots = cells.slice(0, k);
+      res.pages.push({ slots, lines: cutLines(slots, W, H, lay.marks || []) });
     }
     return res;
   }
@@ -256,18 +397,20 @@
     if (L.error) throw new Error(L.error);
     const { PDFDocument, StandardFonts, PrintScaling, rgb } = PDFLib;
     const doc = await PDFDocument.create();
-    const S = L.photo_mm, W = L.width, H = L.height, px = Math.round(S / 25.4 * PRINT_DPI);
-    doc.setTitle(`Photos ${S} x ${S} mm`); doc.setCreator(`Folding Photo Camera Print v${version}`); doc.setProducer("Folding Photo Camera Print (pdf-lib)");
+    const W = L.width, H = L.height;
+    doc.setTitle(`Photos ${L.label}`); doc.setCreator(`Folding Photo Camera Print v${version}`); doc.setProducer("Folding Photo Camera Print (pdf-lib)");
     try { doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None); } catch (e) { /* ignore */ }
     const font = await doc.embedFont(StandardFonts.Helvetica);
     let i = 0;
     for (const page of L.pages) {
       const pg = doc.addPage([W * MM, H * MM]);
       for (const slot of page.slots) {
-        const { item, blob } = entries[i];
-        const c = await render(item, blob, px, gamma);
+        const { item, blob } = entries[i], f = slotFit(item, lay, slot);
+        // up to 600 dpi, but not much more than the photo has (keeps big prints small); at least 300 dpi
+        const v = cropToView(geo(item), item.crop, f.w / f.h), dpi = Math.min(PRINT_DPI, Math.max(300, v.w / (f.w / 25.4)));
+        const c = await render(item, blob, Math.round(f.w / 25.4 * dpi), Math.round(f.h / 25.4 * dpi), gamma, f.turn);
         const jpg = await doc.embedJpg(new Uint8Array(await (await toBlob(c, 0.95)).arrayBuffer()));
-        pg.drawImage(jpg, { x: slot.x * MM, y: (H - slot.y - S) * MM, width: S * MM, height: S * MM });
+        pg.drawImage(jpg, { x: slot.x * MM, y: (H - slot.y - slot.h) * MM, width: slot.w * MM, height: slot.h * MM });
         i++; if (progress) progress(i, entries.length);
       }
       for (const l of page.lines) {
@@ -285,5 +428,6 @@
     return new Blob([await doc.save()], { type: "application/pdf" });
   }
 
-  window.PP = { PAPERS, store, normalize, render, computeLayout, makePdf, toBlob };
+  window.PP = { PAPERS, FORMATS, store, normalize, render, slotFit, computeLayout, makePdf, toBlob,
+                geo, toBox, fromBox, maxView, cropToView, viewToCrop, coverView, itemOrient, itemSize };
 })();

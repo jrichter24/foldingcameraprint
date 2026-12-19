@@ -18,8 +18,8 @@ const DEFAULT_MARK = { type: "corners", length: 2.4, offset: 0.8, width: 0.08, c
 const usLike = /^en-(US|CA)|^es-(US|MX)/.test(navigator.language || "");
 
 let state = {
-  settings: { paper: usLike ? "Letter" : "A4", orientation: "portrait", photo: 36, gap: 8, margin: 10,
-              ruler: true, gamma: 1, preset: "Corner marks", marks: structuredClone(BUILTIN_PRESETS["Corner marks"]) },
+  settings: { paper: usLike ? "Letter" : "A4", orientation: "portrait", format: "camera", photo: 36, rectW: 60, rectH: 90, perPage: 0, slots: "auto",
+              gap: 8, margin: 10, ruler: true, gamma: 1, preset: "Corner marks", marks: structuredClone(BUILTIN_PRESETS["Corner marks"]) },
   items: [],
 };
 let config = null, layout = null;
@@ -31,14 +31,37 @@ function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toS
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ } }
 function userPresets() { try { return JSON.parse(localStorage.getItem(PRESET_STORE) || "{}"); } catch (e) { return {}; } }
 function itemPayload(it) {
-  return { id: it.id, rotation: it.rotation || 0, angle: it.angle || 0, flipH: !!it.flipH, flipV: !!it.flipV, crop: it.crop || null,
+  return { id: it.id, w: it.w, h: it.h, orient: it.orient || "auto", rotation: it.rotation || 0, angle: it.angle || 0,
+           flipH: !!it.flipH, flipV: !!it.flipV, crop: it.crop || null,
            brightness: it.brightness ?? 1, contrast: it.contrast ?? 1, saturation: it.saturation ?? 1 };
 }
-function layoutPayload() {
-  const s = state.settings;
-  return { paper: s.paper, orientation: s.orientation, photo_mm: s.photo, gap_mm: s.gap, margin_mm: s.margin,
-           ruler: s.ruler, marks: s.marks };
+// photo format: A = short side, B = long side (mm) and a label
+const isCamera = () => state.settings.format === "camera";
+function fmt() {
+  const s = state.settings, f = PP.FORMATS[s.format];
+  if (f) return { A: f.A, B: f.B, label: f.label, slug: s.format === "camera" ? "36mm" : s.format + "cm" };
+  if (s.format === "rect") {
+    const A = Math.min(s.rectW, s.rectH), B = Math.max(s.rectW, s.rectH);
+    return { A, B, label: `${A} × ${B} mm`, slug: `${A}x${B}mm` };
+  }
+  return { A: s.photo, B: s.photo, label: `${s.photo} × ${s.photo} mm`, slug: `${s.photo}mm` };
 }
+function layoutPayload() {
+  const s = state.settings, f = fmt();
+  // slot orientation when both fit the same number: the one most photos have
+  let land = 0; for (const it of state.items) if (PP.itemOrient(it, f.A, f.B) === "landscape") land++;
+  return { paper: s.paper, orientation: s.orientation, A: f.A, B: f.B, label: f.label, per_page: s.perPage || 0, slots: s.slots || "auto",
+           prefer: land * 2 > state.items.length ? "landscape" : "portrait",
+           gap_mm: s.gap, margin_mm: s.margin, ruler: s.ruler, marks: s.marks };
+}
+const itemAspect = (it) => { const f = fmt(), z = PP.itemSize(it, f.A, f.B); return z.w / z.h; };
+// the slot a photo sits in (page and position follow from its place in the list)
+function slotOf(it) {
+  const L = layout; if (!L || L.error) return null;
+  const i = state.items.indexOf(it); if (i < 0) return null;
+  return L.pages[Math.floor(i / L.per_page)]?.slots[i % L.per_page] || null;
+}
+const fitOf = (it) => { const sl = slotOf(it); return sl ? PP.slotFit(itemPayload(it), layoutPayload(), sl) : { w: 1, h: 1, turn: false }; };
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : uid() + uid()).replace(/-/g, "");
 const workBlob = (id) => PP.store.get(id + "/work");
 const urls = new Map(); // id -> {ver, url} object URLs of working copies
@@ -49,42 +72,11 @@ async function workUrl(it) {
   const blob = await workBlob(it.id); if (!blob) throw new Error("Photo not found in browser storage");
   const url = URL.createObjectURL(blob); urls.set(it.id, { ver: it.ver || 0, url }); return url;
 }
-// Geometry of a photo after flip + rotation (90° steps plus free angle). "Box" = bounding box of the rotated photo,
-// the coordinate space of the stored crop (same as Cropper.js and js/core.js).
-function geo(it) {
-  const W = it.w, H = it.h, deg = (it.rotation || 0) + (it.angle || 0), r = deg * Math.PI / 180;
-  let c = Math.cos(r), s = Math.sin(r);
-  if (Math.abs(c) < 1e-12) c = 0; if (Math.abs(s) < 1e-12) s = 0;
-  const ac = Math.abs(c), as = Math.abs(s);
-  return { W, H, deg, c, s, k: ac + as, bw: W * ac + H * as, bh: W * as + H * ac, fx: it.flipH ? -1 : 1, fy: it.flipV ? -1 : 1 };
-}
-function toBox(g, px, py) {
-  const dx = (px - g.W / 2) * g.fx, dy = (py - g.H / 2) * g.fy;
-  return [g.c * dx - g.s * dy + g.bw / 2, g.s * dx + g.c * dy + g.bh / 2];
-}
-function fromBox(g, X, Y) {
-  const u = X - g.bw / 2, v = Y - g.bh / 2;
-  return [(g.c * u + g.s * v) * g.fx + g.W / 2, (-g.s * u + g.c * v) * g.fy + g.H / 2];
-}
-// "view" = what is under the mask, in photo pixels: centre (px, py) and side length
-function cropToView(g, cr) {
-  if (!cr) return { px: g.W / 2, py: g.H / 2, side: Math.min(g.W, g.H) / g.k };
-  const side = Math.min(cr.w * g.bw, cr.h * g.bh), [px, py] = fromBox(g, cr.x * g.bw + side / 2, cr.y * g.bh + side / 2);
-  return { px, py, side };
-}
-function viewToCrop(g, v) {
-  const [X, Y] = toBox(g, v.px, v.py);
-  return { x: (X - v.side / 2) / g.bw, y: (Y - v.side / 2) / g.bh, w: v.side / g.bw, h: v.side / g.bh };
-}
-// keep the whole mask on the photo (no empty corners): limit the size, then push the centre back inside
-function coverView(g, v) {
-  const side = Math.min(v.side, Math.min(g.W, g.H) / g.k), half = side / 2 * g.k;
-  const px = Math.min(Math.max(v.px, half), g.W - half), py = Math.min(Math.max(v.py, half), g.H - half);
-  return { px, py, side };
-}
+// Geometry (box, view, cover) is shared with the renderer in js/core.js, so the mask and the print always match.
+const { geo, cropToView, viewToCrop, coverView } = PP;
 function dpiOf(it) {
-  const g = geo(it), edge = cropToView(g, it.crop).side;
-  return Math.round(edge / (state.settings.photo / 25.4));
+  const f = fmt(), z = PP.itemSize(it, f.A, f.B), v = cropToView(geo(it), it.crop, z.w / z.h);
+  return Math.round(v.w / (z.w / 25.4));
 }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
@@ -93,11 +85,12 @@ let running = 0; const queue = [];
 // preview resolution follows the shown tile size (zoom, sharp displays), in steps of 128 px
 function tilePx() {
   const w = parseFloat($("#pages").style.getPropertyValue("--sheet-w")) || 480;
-  const css = layout && !layout.error ? w * layout.photo_mm / layout.width : 100;
+  const css = layout && !layout.error ? w * layout.slot_long / layout.width : 100;
   return Math.min(1024, Math.max(256, Math.ceil(css * (window.devicePixelRatio || 1) / 128) * 128));
 }
 function requestPreview(it) {
-  const key = JSON.stringify(itemPayload(it)) + "|" + (it.ver || 0), px = tilePx();
+  const f = fitOf(it);
+  const key = JSON.stringify(itemPayload(it)) + "|" + (it.ver || 0) + "|" + [f.w, f.h, f.turn], px = tilePx();
   const p = previews.get(it.uid);
   if (p && p.key === key && p.px >= px) return;
   previews.set(it.uid, { key, px, url: p ? p.url : null, loading: !(p && p.key === key) });
@@ -107,8 +100,12 @@ function pump() {
   while (running < 3 && queue.length) {
     const u = queue.shift(); const it = state.items.find((x) => x.uid === u); if (!it) continue;
     const { key, px } = previews.get(u); running++;
+    const f = fitOf(it), k = px / Math.max(f.w, f.h);
     workBlob(it.id)
-      .then((blob) => { if (!blob) throw new Error("Photo not found in browser storage"); return PP.render(itemPayload(it), blob, px); })
+      .then((blob) => {
+        if (!blob) throw new Error("Photo not found in browser storage");
+        return PP.render(itemPayload(it), blob, Math.round(f.w * k), Math.round(f.h * k), 1, f.turn);
+      })
       .then((c) => PP.toBlob(c, 0.88))
       .then((b) => {
         const p = previews.get(u); if (!p || p.key !== key || p.px !== px) return;
@@ -140,13 +137,14 @@ function draw() {
   const L = layout, n = state.items.length;
   $("#btnPdf").disabled = $("#btnView").disabled = n === 0 || !!L.error;
   $(".sidebar").classList.toggle("has-photos", n > 0);
-  $("#step1Info").textContent = n === 0 ? "14 photos fill one camera" : `${n} photo${n === 1 ? "" : "s"} added · add more`;
+  $("#step1Info").textContent = n ? `${n} photo${n === 1 ? "" : "s"} added · add more` : isCamera() ? "14 photos fill one camera" : "JPG, PNG, HEIC and more";
   $("#step3Info").textContent = n === 0 ? "Add photos first" : "Print at 100 % / Actual size";
+  fillPerPage();
   if (L.error) { main.innerHTML = `<p class="layout-error">${L.error}</p>`; save(); return; }
   $("#summary").textContent = (n ? `${n} photo${n === 1 ? "" : "s"} · ${L.pages.length} page${L.pages.length === 1 ? "" : "s"}` : "No photos yet") +
-    ` · ${L.photo_mm} × ${L.photo_mm} mm`;
+    ` · ${L.label}`;
   const cc = $("#cameraCount"), PER_CAMERA = 14;
-  cc.hidden = state.settings.photo !== 36;
+  cc.hidden = !isCamera();
   if (!cc.hidden) {
     const full = Math.floor(n / PER_CAMERA), rest = n % PER_CAMERA;
     cc.classList.toggle("done", n > 0 && rest === 0);
@@ -176,34 +174,50 @@ function draw() {
       svg.appendChild(g); svg.appendChild(t);
     }
     sheet.appendChild(svg);
-    const grid = document.createElement("div"); grid.className = "grid";
-    Object.assign(grid.style, {
-      left: `calc(${L.origin_x} * var(--mm))`, top: `calc(${L.origin_y} * var(--mm))`,
-      gridTemplateColumns: `repeat(${L.cols}, calc(${L.photo_mm} * var(--mm)))`, gap: `calc(${L.gap_mm} * var(--mm))`,
-    });
-    for (let k = 0; k < L.per_page; k++) {
-      const i = p * L.per_page + k, it = state.items[i];
-      if (!it) {
-        const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "+";
-        empty.title = "Add photos"; empty.onclick = () => $("#file").click(); grid.appendChild(empty); continue;
+    // one grid per block (blocks hold slots of one orientation; a mixed page has two). Photos can be dragged between them.
+    let k = 0;
+    const grids = L.blocks.map((b) => {
+      const grid = document.createElement("div"); grid.className = "grid";
+      Object.assign(grid.style, {
+        left: `calc(${b.x} * var(--mm))`, top: `calc(${b.y} * var(--mm))`,
+        gridTemplateColumns: `repeat(${b.cols}, calc(${b.sw} * var(--mm)))`,
+        columnGap: `calc(${b.gx} * var(--mm))`, rowGap: `calc(${b.gy} * var(--mm))`,
+      });
+      grid.style.setProperty("--slot-ratio", `${b.sw} / ${b.sh}`);
+      for (let j = 0; j < b.n; j++, k++) {
+        const i = p * L.per_page + k, it = state.items[i];
+        if (!it) {
+          const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "+";
+          empty.title = "Add photos"; empty.onclick = () => $("#file").click(); grid.appendChild(empty); continue;
+        }
+        requestPreview(it);
+        const pv = previews.get(it.uid), dpi = dpiOf(it);
+        const tile = document.createElement("div"); tile.className = "tile" + (pv.loading ? " loading" : "");
+        tile.dataset.uid = it.uid; tile.title = it.name;
+        const turned = fitOf(it).turn;
+        tile.innerHTML = `<img alt="">${dpi < 200 ? `<span class="warn" title="Low resolution">${dpi} dpi</span>` : ""}
+          <span class="nr">${i + 1}</span>${turned ? `<span class="turned" title="Turned on the page to fit the layout. After cutting, the print is ${
+            PP.itemOrient(it, fmt().A, fmt().B)}.">↻ turned</span>` : ""}`;
+        if (pv.url) tile.querySelector("img").src = pv.url;
+        tile.onclick = (e) => openPhotoMenu(it.uid, e); // click or tap: photo menu
+        tile.oncontextmenu = (e) => { e.preventDefault(); openPhotoMenu(it.uid, e); };
+        grid.appendChild(tile);
       }
-      requestPreview(it);
-      const pv = previews.get(it.uid), dpi = dpiOf(it);
-      const tile = document.createElement("div"); tile.className = "tile" + (pv.loading ? " loading" : "");
-      tile.dataset.uid = it.uid; tile.title = it.name;
-      tile.innerHTML = `<img alt="">${dpi < 200 ? `<span class="warn" title="Low resolution">${dpi} dpi</span>` : ""}
-        <span class="nr">${i + 1}</span>`;
-      if (pv.url) tile.querySelector("img").src = pv.url;
-      tile.onclick = (e) => openPhotoMenu(it.uid, e); // click or tap: photo menu
-      tile.oncontextmenu = (e) => { e.preventDefault(); openPhotoMenu(it.uid, e); };
-      grid.appendChild(tile);
-    }
-    sheet.appendChild(grid); frame.appendChild(sheet);
+      sheet.appendChild(grid);
+      return grid;
+    });
+    frame.appendChild(sheet);
     frame.append(`Page ${p + 1} of ${L.pages.length} · ${state.settings.paper} ${state.settings.orientation} · ` +
-      `${L.cols} × ${L.rows} photos of ${L.photo_mm} mm`);
+      `${L.per_page} photo${L.per_page === 1 ? "" : "s"} of ${L.label} per page` + (L.mixed ? " (portrait and landscape)" : ""));
+    if (L.limited && p === 0) {
+      const w = document.createElement("p"); w.className = "limit-note";
+      w.textContent = `Only ${L.max_per_page} fit on ${state.settings.paper} ${state.settings.orientation}` +
+        (L.suggest ? ` – ${L.wanted} per page need ${L.suggest}.` : ".");
+      frame.appendChild(w);
+    }
     main.appendChild(frame);
     // touch: hold briefly before dragging, so a swipe scrolls the page and a tap opens the photo menu
-    Sortable.create(grid, { group: "photos", draggable: ".tile", animation: 120, onEnd: reordered,
+    for (const grid of grids) Sortable.create(grid, { group: "photos", draggable: ".tile", animation: 120, onEnd: reordered,
       delay: 250, delayOnTouchOnly: true, touchStartThreshold: 6 });
   });
   save();
@@ -351,27 +365,43 @@ window.addEventListener("drop", (e) => {
 function clampNum(v, lo, hi, dflt) { v = parseFloat(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; }
 function readSettings() {
   const s = state.settings;
-  s.paper = $("#paper").value; s.orientation = $("#orientation").value;
-  s.photo = clampNum($("#photo").value, 10, 200, 36); s.gap = clampNum($("#gap").value, 0, 50, 8);
+  s.paper = $("#paper").value; s.orientation = $("#orientation").value; s.format = $("#format").value;
+  s.photo = clampNum($("#photo").value, 10, 300, 36); s.gap = clampNum($("#gap").value, 0, 50, 8);
+  s.rectW = clampNum($("#rectW").value, 10, 400, 60); s.rectH = clampNum($("#rectH").value, 10, 400, 90);
+  s.perPage = Math.max(0, parseInt($("#perPage").value, 10) || 0); s.slots = $("#slots").value;
   s.margin = clampNum($("#margin").value, 0, 50, 10); s.ruler = $("#ruler").checked; s.gamma = +$("#gamma").value;
   showSettings();
 }
 function showSettings() {
   const s = state.settings;
   $("#paper").value = s.paper; $("#orientation").value = s.orientation; $("#photo").value = s.photo;
+  $("#format").value = s.format; $("#rectW").value = s.rectW; $("#rectH").value = s.rectH;
+  $("#rowSquare").hidden = s.format !== "square"; $("#rowRect").hidden = s.format !== "rect";
+  $("#slots").value = s.slots || "auto"; const f0 = fmt(); $("#rowSlots").hidden = Math.abs(f0.A - f0.B) < 1e-9;
   $("#gap").value = s.gap; $("#margin").value = s.margin; $("#ruler").checked = s.ruler; $("#gamma").value = s.gamma;
   $("#photoIn").textContent = `(${(s.photo / 25.4).toFixed(2)} in)`;
-  $("#cameraSize").classList.toggle("is36", s.photo === 36);
+  $("#cameraSize").classList.toggle("is36", isCamera());
   $("#gammaOut").textContent = s.gamma === 1 ? "off" : "+" + Math.round((s.gamma - 1) * 100) + " %";
   fillPresetSelects();
 }
-for (const id of ["paper", "orientation", "photo", "gap", "margin", "ruler"]) $("#" + id).onchange = () => { readSettings(); refreshLayout(); };
+for (const id of ["paper", "orientation", "format", "photo", "rectW", "rectH", "perPage", "slots", "gap", "margin", "ruler"])
+  $("#" + id).onchange = () => { readSettings(); refreshLayout(); };
+// "Per page": Max or 1 … as many as fit (a saved number that does not fit stays visible with a note)
+function fillPerPage() {
+  const sel = $("#perPage"), L = layout, s = state.settings;
+  const max = L && !L.error ? L.max_per_page : 0, want = s.perPage || 0;
+  const sig = max + "|" + want; if (sel.dataset.sig === sig) return; sel.dataset.sig = sig;
+  sel.innerHTML = ""; sel.appendChild(new Option(max ? `Max (${max})` : "Max", "0"));
+  for (let k = 1; k < max; k++) sel.appendChild(new Option(String(k), String(k)));
+  if (want > max) sel.appendChild(new Option(`${want} (does not fit)`, String(want)));
+  sel.value = String(want === max ? 0 : want);
+}
 $("#gamma").oninput = () => { readSettings(); save(); };
 $("#settingsToggle").onclick = () => {
   const open = $(".sidebar").classList.toggle("open");
   $("#settingsToggle").setAttribute("aria-expanded", open);
 };
-$("#use36").onclick = () => { $("#photo").value = 36; readSettings(); refreshLayout(); };
+$("#use36").onclick = () => { $("#format").value = "camera"; readSettings(); refreshLayout(); };
 
 async function fetchPdf() {
   readSettings(); status("Creating PDF …");
@@ -387,7 +417,7 @@ async function fetchPdf() {
 }
 function pdfName() {
   const s = state.settings, g = s.gamma !== 1 ? `_bright${Math.round((s.gamma - 1) * 100)}` : "";
-  return `photos_${s.photo}mm_${s.paper.replace(/[^A-Za-z0-9]+/g, "")}${g}.pdf`;
+  return `photos_${fmt().slug}_${s.paper.replace(/[^A-Za-z0-9]+/g, "")}${g}.pdf`;
 }
 $("#btnPdf").onclick = async () => {
   try {
@@ -425,7 +455,8 @@ function fillPresetSelects() {
   }
   $("#presetDelete").disabled = !cur || !(cur in user);
   const st = state.settings;
-  $("#settingsSummary").textContent = `${st.paper} · ${st.photo} × ${st.photo} mm · ${st.preset || "Custom marks"}`;
+  const f1 = fmt(), sl = Math.abs(f1.A - f1.B) > 1e-9 && st.slots && st.slots !== "auto" ? ` · all ${st.slots}` : "";
+  $("#settingsSummary").textContent = `${st.paper} · ${f1.label}${sl}${st.perPage ? ` · ${st.perPage} per page` : ""} · ${st.preset || "Custom marks"}`;
 }
 function choosePreset(name) {
   const p = allPresets()[name]; if (!p) return;
@@ -498,7 +529,8 @@ function openMask(u) {
   maskItem = structuredClone(it);
   $("#maskTitle").textContent = it.name;
   for (const k of SLIDERS) $("#" + k).value = maskItem[k];
-  $("#visibleGroup").hidden = state.settings.photo !== 36;
+  $("#visibleGroup").hidden = !isCamera();
+  showOrient();
   $("#maskGrid").checked = !!state.settings.maskGrid; D.classList.toggle("show-grid", !!state.settings.maskGrid);
   showSliders();
   D.hidden = false;
@@ -509,10 +541,10 @@ async function startCropper() {
   const img = $("#maskImg");
   img.src = await workUrl(maskItem);
   cropper = new Cropper(img, {
-    viewMode: 1, dragMode: "move", aspectRatio: 1, autoCropArea: 1, cropBoxMovable: false, cropBoxResizable: false,
+    viewMode: 1, dragMode: "move", aspectRatio: itemAspect(maskItem), autoCropArea: 1, cropBoxMovable: false, cropBoxResizable: false,
     toggleDragModeOnDblclick: false, guides: false, center: false, highlight: false, background: true,
     wheelZoomRatio: 0.08, checkCrossOrigin: false,
-    ready() { const g = geo(maskItem); place(coverView(g, cropToView(g, maskItem.crop))); },
+    ready() { const g = geo(maskItem); place(coverView(g, cropToView(g, maskItem.crop, itemAspect(maskItem)))); },
     crop() { showDpi(); },
     cropend() { ensureCover(); },
     zoom(e) {
@@ -525,17 +557,18 @@ async function startCropper() {
 let placing = false;
 function place(view) {
   placing = true;
-  const g = geo(maskItem), c = cropper.getContainerData();
-  const T = Math.round(Math.min(c.width, c.height) * 0.86);
-  const box = { left: (c.width - T) / 2, top: (c.height - T) / 2, width: T, height: T };
+  const g = geo(maskItem), c = cropper.getContainerData(), a = view.w / view.h;
+  const bh = Math.round(Math.min(c.height * 0.86, c.width * 0.86 / a)), bwid = Math.round(bh * a);
+  const box = { left: (c.width - bwid) / 2, top: (c.height - bh) / 2, width: bwid, height: bh };
+  cropper.setAspectRatio(a);
   cropper.rotateTo(g.deg); cropper.scale(g.fx, g.fy);
-  const cr = viewToCrop(g, view), width = T / cr.w, height = width * g.bh / g.bw;
+  const cr = viewToCrop(g, view), width = bwid / cr.w, height = width * g.bh / g.bw;
   const left = box.left - cr.x * width, top = box.top - cr.y * height;
   // photo first, then mask, then photo again (Cropper would otherwise shrink the mask to the photo)
   cropper.setCanvasData({ left, top, width, height });
   cropper.setCropBoxData(box);
   cropper.setCanvasData({ left, top, width, height });
-  fitRatio = (T / (Math.min(g.W, g.H) / g.k) * g.bw) / cropper.getCanvasData().naturalWidth;
+  fitRatio = (bwid / PP.maxView(g, a).w * g.bw) / cropper.getCanvasData().naturalWidth;
   const cb = D.querySelector(".cropper-crop-box");
   if (cb && !cb.querySelector(".visible-area")) { const v = document.createElement("div"); v.className = "visible-area"; cb.appendChild(v); }
   if (cb && !cb.querySelector(".mask-grid")) cb.insertAdjacentHTML("beforeend", MASK_GRID);
@@ -544,15 +577,27 @@ function place(view) {
 }
 function readView() {
   const g = geo(maskItem), d = cropper.getData();
-  return cropToView(g, { x: d.x / g.bw, y: d.y / g.bh, w: d.width / g.bw, h: d.height / g.bh });
+  return cropToView(g, { x: d.x / g.bw, y: d.y / g.bh, w: d.width / g.bw, h: d.height / g.bh }, itemAspect(maskItem));
 }
 function ensureCover() {
   if (!cropper || placing) return;
   const g = geo(maskItem), v = readView(), c = coverView(g, v);
-  if (Math.abs(c.side - v.side) > 0.5 || Math.abs(c.px - v.px) > 0.5 || Math.abs(c.py - v.py) > 0.5) place(c);
+  if (Math.abs(c.w - v.w) > 0.5 || Math.abs(c.px - v.px) > 0.5 || Math.abs(c.py - v.py) > 0.5) place(c);
 }
-// change rotation or flip while keeping the same part of the photo under the mask
-function transform(fn) { const v = readView(); fn(); place(coverView(geo(maskItem), v)); }
+// change rotation, flip or orientation while keeping the same part of the photo under the mask
+// (if the print turns from portrait to landscape, the mask keeps its centre and area)
+function transform(fn) {
+  const v = readView(); fn();
+  const a = itemAspect(maskItem), h = Math.sqrt(v.w * v.h / a);
+  place(coverView(geo(maskItem), { px: v.px, py: v.py, w: a * h, h })); showOrient();
+}
+function showOrient() {
+  const f = fmt(), sq = Math.abs(f.A - f.B) < 1e-9, o = maskItem.orient || "auto";
+  $("#orientGroup").hidden = sq;
+  D.querySelectorAll("[data-orient]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.orient === o));
+  if (!sq) $("#orientNow").textContent = PP.itemOrient(maskItem, f.A, f.B) === "landscape" ? `${f.label}, landscape` : `${f.label}, portrait`;
+}
+D.querySelectorAll("[data-orient]").forEach((b) => b.onclick = () => transform(() => { maskItem.orient = b.dataset.orient; }));
 function showTransform() {
   const a = maskItem.angle || 0;
   $("#angle").value = a; $("#angleOut").textContent = (a > 0 ? "+" : "") + a.toFixed(1) + "°";
@@ -570,7 +615,7 @@ $("#flipH").onclick = () => transform(() => { maskItem.flipH = !maskItem.flipH; 
 $("#flipV").onclick = () => transform(() => { maskItem.flipV = !maskItem.flipV; });
 $("#angle").oninput = (e) => transform(() => { maskItem.angle = Math.round(+e.target.value * 10) / 10; });
 $("#angleReset").onclick = () => transform(() => { maskItem.angle = 0; });
-$("#cropReset").onclick = () => place(cropToView(geo(maskItem), null));
+$("#cropReset").onclick = () => place(cropToView(geo(maskItem), null, itemAspect(maskItem)));
 function readCrop() { return viewToCrop(geo(maskItem), readView()); }
 function showDpi() {
   if (!cropper || !maskItem) return;
@@ -601,7 +646,7 @@ function closeMask() { if (cropper) { cropper.destroy(); cropper = null; } D.hid
 $("#maskCancel").onclick = closeMask;
 $("#maskOk").onclick = () => {
   const it = state.items.find((x) => x.uid === maskItem.uid);
-  if (it) Object.assign(it, { rotation: maskItem.rotation || 0, angle: maskItem.angle || 0, flipH: !!maskItem.flipH, flipV: !!maskItem.flipV, crop: readCrop(),
+  if (it) Object.assign(it, { orient: maskItem.orient || "auto", rotation: maskItem.rotation || 0, angle: maskItem.angle || 0, flipH: !!maskItem.flipH, flipV: !!maskItem.flipV, crop: readCrop(),
     brightness: maskItem.brightness, contrast: maskItem.contrast, saturation: maskItem.saturation });
   closeMask(); draw();
 };
@@ -691,7 +736,11 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#wel
 (async function start() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || "null");
-    if (s?.settings) state = { items: s.items || [], settings: { ...state.settings, ...s.settings } };
+    if (s?.settings) {
+      // before v4 there was only a square size: 36 mm = camera format, anything else = custom square
+      if (!s.settings.format) s.settings.format = (s.settings.photo ?? 36) === 36 ? "camera" : "square";
+      state = { items: s.items || [], settings: { ...state.settings, ...s.settings } };
+    }
   } catch (e) { /* ignore */ }
   try {
     config = window.PHOTOPRINT_CONFIG || { version: "3" };
