@@ -30,7 +30,7 @@ No account, no server, no cookies, no tracking.
 Then: **1** add photos, **2** adjust the settings if you like (optional), **3** download the PDF and print it at
 **100 % / Actual size**.
 
-![Folding Photo Camera Print – page layout with cut marks](preview/screenshot-tool.jpg)
+![Folding Photo Camera Print – 14 photos of 36 × 36 mm on A4 with cut marks](preview/screenshot-tool.jpg)
 
 ## What you can do
 
@@ -63,12 +63,16 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 - **Paper sizes:** A3, A4, A5, A6, Letter, Legal, 4×6 in, 5×7 in, 10×15 cm, 13×18 cm, portrait or landscape,
   adjustable gap and margin, as many pages as needed.
 
+![10 × 15 cm photo prints on A4: two portrait and one landscape per page, with realistic frames](preview/screenshot-formats.jpg)
+
 ### Crop & adjust
 - Drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely
   (straighten ±45°), flip horizontally or vertically. When rotating, the photo zooms in just enough that no empty
   corners are printed.
 - Brightness, contrast and saturation; optional grid (thirds); the print resolution in dpi.
 - For 36 mm photos: the area that stays visible in the camera.
+
+![Crop & adjust with grid](preview/screenshot-mask.jpg)
 
 ### Stickers, text and frames
 - **Stickers:** hearts, stars, sparkles, flowers, sun, cloud, balloon, crown, speech bubble, smiley and more, in any colour.
@@ -80,6 +84,8 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
   computed in the browser, so they stay sharp at any size. One click uses a frame for all photos.
 - Move, resize and turn with the mouse (wheel to resize, Shift + wheel to turn) or two fingers.
 - Everything is drawn into the print: **the PDF holds one finished image per photo.**
+
+![Stickers, handwritten text and an oak frame on a 10 × 15 cm print](preview/screenshot-stickers.jpg)
 
 ### Image editor
 - [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, drawing, shapes, crop, flip and rotate.
@@ -94,8 +100,6 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 ### Works everywhere
 - Desktop and phone (touch: tap a photo for its menu, hold and drag to reorder, pinch stickers).
 - Online on GitHub Pages, offline by double-click, or on your own server / NAS.
-
-![Mask](preview/screenshot-mask.jpg)
 
 ## Publish on GitHub Pages (free)
 

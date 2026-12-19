@@ -90,6 +90,7 @@ button:disabled { opacity: .45; cursor: default; }
 .limit-note { margin: 2px 0 0; color: var(--danger); font-size: 12.5px; }
 /* mask: print orientation (rectangular formats) */
 .orient-row { display: flex; flex-direction: column; gap: 6px; }
+.orient-row[hidden] { display: none; }
 .orient-label small { color: var(--faint); margin-left: 4px; }
 .seg { display: flex; border: 1px solid #e2e0dc; border-radius: 18px; overflow: hidden; }
 .mask-panel .seg button { flex: 1; border: 0; border-radius: 0; height: 32px; padding: 0 8px; font-size: 13px; }
