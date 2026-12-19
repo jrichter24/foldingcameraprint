@@ -3,6 +3,11 @@
 @font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("vendor/inter/inter-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("vendor/inter/inter-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Caveat"; font-weight: 700; font-display: swap; src: url("vendor/caveat/caveat-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 700; font-display: swap; src: url("vendor/fonts/playfair-display/playfair-display-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dancing Script"; font-weight: 700; font-display: swap; src: url("vendor/fonts/dancing-script/dancing-script-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Pacifico"; font-weight: 400; font-display: swap; src: url("vendor/fonts/pacifico/pacifico-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bebas Neue"; font-weight: 400; font-display: swap; src: url("vendor/fonts/bebas-neue/bebas-neue-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Permanent Marker"; font-weight: 400; font-display: swap; src: url("vendor/fonts/permanent-marker/permanent-marker-latin-400-normal.woff2") format("woff2"); }
 
 :root {
   --bg: #f9f8f6; --panel: #fff; --line: #ebe9e5; --hover: #efeeea; --text: #1a1a1a; --muted: #6b6b6b; --faint: #8a8a8a;
@@ -335,7 +340,15 @@ body.dragging #dropzone { display: flex; }
 .deco-range input { accent-color: var(--text); }
 .deco-range output { font-size: 13px; color: #444; min-width: 52px; text-align: right; }
 #decoText { width: 100%; box-sizing: border-box; border: 1px solid #e2e0dc; border-radius: 10px; padding: 8px 10px; font: inherit; resize: vertical; }
-.mask-panel .seg button.hand { font-family: Caveat, cursive; font-size: 17px; font-weight: 700; }
+.font-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.font-grid .my { position: relative; }
+.mask-panel .font-grid button { height: 40px; width: 100%; padding: 0 8px; font-size: 17px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mask-panel .font-grid button[aria-pressed="true"] { background: var(--text); color: #fff; border-color: var(--text); }
+.mask-panel .font-grid .add-font { font-size: 13px; font-family: inherit; color: var(--muted); border-style: dashed; }
+.mask-panel .font-grid .x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 9px; border: 0; background: #fff;
+  color: var(--danger); font-size: 12px; line-height: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: none; }
+.mask-panel .font-grid .my:hover .x, .mask-panel .font-grid .my:focus-within .x { display: block; }
+@media (pointer: coarse) { .mask-panel .font-grid .x { display: block; } }
 .deco-selected { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .mask-panel .danger-text { color: var(--danger); }
 #editor { flex-direction: column; }

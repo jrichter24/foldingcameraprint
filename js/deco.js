@@ -55,14 +55,37 @@
   const path = new Map();
   const P = (d) => { let p = path.get(d); if (!p) { p = new Path2D(d); path.set(d, p); } return p; };
 
-  // ------------------------------------------------------------ fonts for text stickers (bundled, OFL)
-  const FONTS = { inter: { name: "Clean", css: (px) => `600 ${px}px Inter, system-ui, sans-serif` },
-                  hand: { name: "Handwritten", css: (px) => `700 ${px}px Caveat, cursive` } };
-  let fontsReady = null;
-  function loadFonts() {
-    if (!fontsReady) fontsReady = Promise.all([document.fonts.load(FONTS.inter.css(40), "Ag"), document.fonts.load(FONTS.hand.css(40), "Ag")]).catch(() => {});
-    return fontsReady;
+  // ------------------------------------------------------------ fonts for text stickers
+  // bundled (OFL / Apache 2.0, see vendor/) – and the user's own font files ("u:<id>"), kept in IndexedDB like own images
+  const FONTS = {
+    inter: { name: "Clean", family: "Inter", weight: 600 },
+    hand: { name: "Handwritten", family: "Caveat", weight: 700 },
+    serif: { name: "Elegant", family: "Playfair Display", weight: 700 },
+    script: { name: "Script", family: "Dancing Script", weight: 700 },
+    retro: { name: "Retro", family: "Pacifico", weight: 400 },
+    poster: { name: "Poster", family: "Bebas Neue", weight: 400 },
+    marker: { name: "Marker", family: "Permanent Marker", weight: 400 },
+  };
+  const userFamily = (id) => "PPUserFont_" + id;
+  function fontDef(key) {
+    if (key && key.startsWith("u:")) return { family: userFamily(key.slice(2)), weight: 400 };
+    return FONTS[key] || FONTS.inter;
   }
+  const fontCss = (key, px) => { const f = fontDef(key); return `${f.weight} ${px}px "${f.family}", system-ui, sans-serif`; };
+  const userFonts = new Map();   // id -> Promise (loaded FontFace or null)
+  function userFont(id) {
+    if (!userFonts.has(id)) userFonts.set(id, (async () => {
+      const blob = await PP.store.get("fnt-" + id + "/file"); if (!blob) return null;
+      const ff = new FontFace(userFamily(id), await blob.arrayBuffer()); await ff.load(); document.fonts.add(ff); return ff;
+    })().catch(() => null));
+    return userFonts.get(id);
+  }
+  /** make sure the fonts are ready before measuring or drawing (all bundled ones, or only the given keys) */
+  async function loadFonts(keys) {
+    keys = keys || Object.keys(FONTS);
+    await Promise.all(keys.map((k) => k.startsWith("u:") ? userFont(k.slice(2)) : document.fonts.load(fontCss(k, 40), "Ag").catch(() => {})));
+  }
+  function forgetFont(id) { const p = userFonts.get(id); userFonts.delete(id); p?.then((ff) => ff && document.fonts.delete(ff)); }
 
   // ------------------------------------------------------------ own images (PNG with transparency), stored in IndexedDB
   const bitmaps = new Map();
@@ -82,7 +105,7 @@
     const u = unit(W, H) * st.s;
     if (st.kind === "image") return { w: u, h: u * (st.ar || 1) };
     if (st.kind === "text") {
-      ctx.save(); ctx.font = FONTS[st.font || "inter"].css(u);
+      ctx.save(); ctx.font = fontCss(st.font || "inter", u);
       const w = Math.max(...textLines(st).map((l) => ctx.measureText(l || " ").width)); ctx.restore();
       return { w: w + u * 0.2, h: textLines(st).length * u * 1.15 };
     }
@@ -101,7 +124,7 @@
     shadowOn(ctx, st, W, H);
     if (st.kind === "image") ctx.drawImage(img, -b.w / 2, -b.h / 2, b.w, b.h);
     else if (st.kind === "text") {
-      ctx.font = FONTS[st.font || "inter"].css(u); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = st.color || "#ffffff";
+      ctx.font = fontCss(st.font || "inter", u); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = st.color || "#ffffff";
       textLines(st).forEach((l, i, a) => ctx.fillText(l, 0, (i - (a.length - 1) / 2) * u * 1.15));
     } else {
       const sh = SHAPES[st.shape] || SHAPES.heart, k = u / 100;
@@ -248,7 +271,8 @@
   /** draw the decoration of one print: frame first, stickers on top (in their order) */
   async function draw(ctx, deco, W, H, k) {
     if (!deco) return;
-    if ((deco.stickers || []).some((s) => s.kind === "text")) await loadFonts();
+    const fonts = [...new Set((deco.stickers || []).filter((s) => s.kind === "text").map((s) => s.font || "inter"))];
+    if (fonts.length) await loadFonts(fonts);
     drawFrame(ctx, deco.frame, W, H, k);
     for (const st of deco.stickers || []) await drawSticker(ctx, st, W, H);
   }
@@ -262,5 +286,5 @@
     return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">${parts}</svg>`;
   }
 
-  window.DECO = { SHAPES, FONTS, FRAMES, box, draw, drawFrame, drawSticker, loadFonts, image, forget, empty, shapeSvg };
+  window.DECO = { SHAPES, FONTS, FRAMES, box, draw, drawFrame, drawSticker, loadFonts, userFont, userFamily, forgetFont, fontCss, image, forget, empty, shapeSvg };
 })();

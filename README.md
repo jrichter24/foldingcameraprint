@@ -41,7 +41,7 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 - **Mask:** drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely (straighten ±45°),
   flip horizontally or vertically, adjust brightness, contrast and saturation. When rotating, the photo zooms in just
   enough that no empty corners are printed. Shows the print resolution in dpi and, for 36 mm photos, the area that stays visible in the camera.
-- **Stickers & frame:** hearts, stars, sparkles, flowers and more, text (clean or handwritten), your own PNG images with
+- **Stickers & frame:** hearts, stars, sparkles, flowers and more, text (7 bundled fonts or your own font file: TTF, OTF, WOFF), your own PNG images with
   transparency (e.g. a frame or a logo, can fill the whole print) and frames: simple (border, instant photo, line, rounded corners,
   hearts, stars, dots) or realistic picture frames (oak, walnut, white wood, silver, gold, black) with moulding, light and mitred
   corners. The wood and metal textures are computed in the browser, so they stay sharp at any size and need no image files. Move, resize and turn them with the mouse or two fingers. Everything is drawn into the print,
@@ -127,7 +127,8 @@ Browser support: current Chrome, Edge, Firefox and Safari.
 | [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6 | MIT |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 | MIT |
 | [Inter](https://rsms.me/inter/) font 4 (via Fontsource), bundled | SIL Open Font License 1.1 |
-| [Caveat](https://github.com/googlefonts/caveat) font (via Fontsource), bundled, for handwritten text | SIL Open Font License 1.1 |
+| Fonts for text stickers (via Fontsource), bundled: [Caveat](https://github.com/googlefonts/caveat), [Playfair Display](https://github.com/clauseggers/Playfair), [Dancing Script](https://github.com/googlefonts/DancingScript), [Pacifico](https://github.com/googlefonts/Pacifico), [Bebas Neue](https://github.com/dharmatype/Bebas-Neue) | SIL Open Font License 1.1 |
+| [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) font (via Fontsource), bundled | Apache License 2.0 |
 | [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 ([libheif](https://github.com/strukturag/libheif)) | LGPL-3.0, used unmodified as a separate file |
 
 License texts are in `vendor/`.

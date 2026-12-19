@@ -267,8 +267,10 @@
       <input id="myImageFile" type="file" multiple accept="image/png,image/webp,image/gif" hidden>
     </div>
     <div class="deco-tab" data-pane="text" hidden>
-      <textarea id="decoText" rows="2" placeholder="Your text, e.g. a name or a date"></textarea>
-      <div class="seg" id="decoFont" role="group" aria-label="Font"><button type="button" data-font="inter">Clean</button><button type="button" data-font="hand" class="hand">Handwritten</button></div>
+      <textarea id="decoText" rows="2" placeholder="Type here, then “Add text” – or select a text to change it"></textarea>
+      <p class="deco-sub">Font <small>or add your own font file (TTF, OTF, WOFF)</small></p>
+      <div class="font-grid" id="decoFont" role="group" aria-label="Font"></div>
+      <input id="fontFile" type="file" multiple accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
       <button type="button" id="decoAddText">Add text</button>
     </div>
     <div class="deco-tab" data-pane="frame" hidden>

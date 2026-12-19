@@ -433,7 +433,7 @@ $("#btnView").onclick = async () => {
 };
 $("#btnClear").onclick = () => {
   if (!state.items.length || !confirm(`Remove all ${state.items.length} photos from this browser?`)) return;
-  for (const id of new Set(state.items.map((x) => x.id))) PP.store.del(id); // own sticker images stay
+  for (const id of new Set(state.items.map((x) => x.id))) PP.store.del(id); // own sticker images and fonts stay
   state.items = []; itemsChanged(); status("All photos removed.");
 };
 
@@ -690,7 +690,7 @@ async function openDeco(u) {
   $("#decoTitle").textContent = it.name;
   DD.querySelector(".deco-visible").hidden = !isCamera();
   DD.hidden = false; showTab("stickers");
-  fillShapes(); fillMyImages(); fillFrame(); showSelected();
+  fillShapes(); fillMyImages(); fillFrame(); fillFonts(); showSelected();
   await DECO.loadFonts();
   await layoutStage();
 }
@@ -802,14 +802,66 @@ async function removeMyImage(m) {
 }
 // --- text
 let textFont = "inter";
-function showFont() { $("#decoFont").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.font === textFont)); }
-$("#decoFont").querySelectorAll("button").forEach((b) => b.onclick = () => {
-  textFont = b.dataset.font; showFont();
-  const st = deco.stickers[sel]; if (st?.kind === "text") { st.font = textFont; redraw(); }
-});
+const FONT_STORE = "photoprint-fonts";
+function myFonts() { try { return JSON.parse(localStorage.getItem(FONT_STORE) || "[]"); } catch (e) { return []; } }
+function saveMyFonts(l) { try { localStorage.setItem(FONT_STORE, JSON.stringify(l)); } catch (e) { /* ignore */ } }
+function showFont() { $("#decoFont").querySelectorAll("button[data-font]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.font === textFont)); }
+function pickFont(key) {
+  textFont = key; showFont();
+  const st = deco?.stickers[sel]; if (st?.kind === "text") { st.font = key; redraw(); }
+}
+// font buttons, each written in its own font; own fonts with × to remove, and "+ Font file"
+async function fillFonts() {
+  const g = $("#decoFont"); g.innerHTML = "";
+  const button = (key, name, family) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.font = key; b.textContent = name; b.title = name;
+    b.style.fontFamily = `"${family}", system-ui, sans-serif`; b.onclick = () => pickFont(key); return b;
+  };
+  for (const [k, f] of Object.entries(DECO.FONTS)) { const b = button(k, f.name, f.family); b.style.fontWeight = f.weight; g.appendChild(b); }
+  for (const m of myFonts()) {
+    const w = document.createElement("div"); w.className = "my";
+    const b = button("u:" + m.id, m.name, DECO.userFamily(m.id));
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Remove this font";
+    x.onclick = (e) => { e.stopPropagation(); removeMyFont(m); };
+    w.append(b, x); g.appendChild(w);
+    DECO.userFont(m.id);   // load it so the button shows the font
+  }
+  const add = document.createElement("button"); add.type = "button"; add.className = "add-font"; add.textContent = "+ Font file";
+  add.title = "Add your own font (TTF, OTF, WOFF, WOFF2)"; add.onclick = () => $("#fontFile").click(); g.appendChild(add);
+  showFont();
+}
+async function addMyFonts(files) {
+  const list = myFonts(); let last = null;
+  for (const f of files) {
+    try {
+      const buf = await f.arrayBuffer(), id = newId();
+      const test = new FontFace("PPFontTest_" + id, buf); await test.load();   // not a font: fails here
+      await PP.store.put("fnt-" + id + "/file", new Blob([buf], { type: f.type || "font/ttf" }));
+      list.push({ id, name: f.name.replace(/\.(ttf|otf|woff2?)$/i, "") }); last = id;
+    } catch (e) { status(`${f.name}: not a readable font file`, true); }
+  }
+  saveMyFonts(list);
+  if (last) { await DECO.userFont(last); await fillFonts(); pickFont("u:" + last); status("Font added."); }
+}
+$("#fontFile").onchange = (e) => { addMyFonts([...e.target.files]); e.target.value = ""; };
+async function removeMyFont(m) {
+  const key = "u:" + m.id, uses = (d) => (d?.stickers || []).some((s) => s.font === key);
+  const used = state.items.filter((it) => uses(it.deco)).length + (uses(deco) ? 1 : 0);
+  if (!confirm(used ? `“${m.name}” is used on ${used} photo(s). Those texts will use “Clean” instead. Remove the font?` : `Remove the font “${m.name}”?`)) return;
+  const reset = (d) => (d?.stickers || []).forEach((s) => { if (s.font === key) s.font = "inter"; });
+  state.items.forEach((it) => reset(it.deco)); reset(deco);
+  await PP.store.del("fnt-" + m.id); DECO.forgetFont(m.id);
+  saveMyFonts(myFonts().filter((x) => x.id !== m.id));
+  if (textFont === key) textFont = "inter";
+  fillFonts(); redraw(); draw();
+}
+// "Add text" always makes a new text (selected); typing then changes the selected text
 $("#decoAddText").onclick = () => {
-  const t = $("#decoText").value.trim() || "Text";
-  addSticker({ kind: "text", text: t, font: textFont, color: "#ffffff", s: 0.13, y: 0.82 });
+  const cur = deco.stickers[sel], typed = $("#decoText").value.trim();
+  const t = cur?.kind === "text" || !typed ? "Your text" : typed;
+  const texts = deco.stickers.filter((x) => x.kind === "text").length;   // a new text starts above the previous ones
+  addSticker({ kind: "text", text: t, font: textFont, color: "#ffffff", s: 0.13, y: Math.max(0.12, 0.82 - 0.17 * texts) });
+  $("#decoText").value = t; $("#decoText").focus(); $("#decoText").select();
 };
 $("#decoText").addEventListener("input", () => {
   const st = deco.stickers[sel]; if (st?.kind === "text") { st.text = $("#decoText").value || " "; redraw(); }
