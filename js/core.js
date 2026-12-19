@@ -198,8 +198,9 @@
   }
 
   /** Render one item as a canvas of pxW × pxH (flip, rotation, mask, sliders, optional printer gamma).
-      turn = true: the result is turned 90° clockwise (a landscape photo in a portrait slot, or the other way round). */
-  async function render(item, blob, pxW, pxH, gamma = 1, turn = false) {
+      turn = true: the result is turned 90° clockwise (a landscape photo in a portrait slot, or the other way round).
+      mmW = printed width in mm (for frame widths); stickers, text, own images and the frame are drawn into the same image. */
+  async function render(item, blob, pxW, pxH, gamma = 1, turn = false, mmW = 0) {
     const bmp = await createImageBitmap(blob);
     const g = geo({ ...item, w: bmp.width, h: bmp.height }), W = g.W, H = g.H, a = pxW / pxH;
     const v = coverView(g, cropToView(g, item.crop, a)), [X, Y] = toBox(g, v.px, v.py);
@@ -219,10 +220,13 @@
     x.drawImage(img, 0, 0, img.width, img.height, 0, 0, W, H);
     if (bmp.close) bmp.close();
     const b = item.brightness ?? 1, ct = item.contrast ?? 1, sa = item.saturation ?? 1;
-    if (b !== 1 || ct !== 1 || sa !== 1 || gamma !== 1) {
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      const d = x.getImageData(0, 0, pxW, pxH); adjust(d.data, b, ct, sa, gamma); x.putImageData(d, 0, 0);
-    }
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    // 1. the sliders change only the photo …
+    if (b !== 1 || ct !== 1 || sa !== 1) { const d = x.getImageData(0, 0, pxW, pxH); adjust(d.data, b, ct, sa, 1); x.putImageData(d, 0, 0); }
+    // 2. … then frame, stickers and own images on top (transparency is blended here: the result is one flat image) …
+    if (item.deco && window.DECO && !DECO.empty(item.deco)) await DECO.draw(x, item.deco, pxW, pxH, mmW ? pxW / mmW : pxW / 36);
+    // 3. … and printer compensation for the whole print
+    if (gamma !== 1) { const d = x.getImageData(0, 0, pxW, pxH); adjust(d.data, 1, 1, 1, gamma); x.putImageData(d, 0, 0); }
     if (!turn) return out;
     const t = canvas(pxH, pxW), tx = t.getContext("2d");
     tx.translate(pxH, 0); tx.rotate(Math.PI / 2); tx.drawImage(out, 0, 0);
@@ -408,7 +412,7 @@
         const { item, blob } = entries[i], f = slotFit(item, lay, slot);
         // up to 600 dpi, but not much more than the photo has (keeps big prints small); at least 300 dpi
         const v = cropToView(geo(item), item.crop, f.w / f.h), dpi = Math.min(PRINT_DPI, Math.max(300, v.w / (f.w / 25.4)));
-        const c = await render(item, blob, Math.round(f.w / 25.4 * dpi), Math.round(f.h / 25.4 * dpi), gamma, f.turn);
+        const c = await render(item, blob, Math.round(f.w / 25.4 * dpi), Math.round(f.h / 25.4 * dpi), gamma, f.turn, f.w);
         const jpg = await doc.embedJpg(new Uint8Array(await (await toBlob(c, 0.95)).arrayBuffer()));
         pg.drawImage(jpg, { x: slot.x * MM, y: (H - slot.y - slot.h) * MM, width: slot.w * MM, height: slot.h * MM });
         i++; if (progress) progress(i, entries.length);

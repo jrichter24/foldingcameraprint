@@ -33,7 +33,7 @@ function userPresets() { try { return JSON.parse(localStorage.getItem(PRESET_STO
 function itemPayload(it) {
   return { id: it.id, w: it.w, h: it.h, orient: it.orient || "auto", rotation: it.rotation || 0, angle: it.angle || 0,
            flipH: !!it.flipH, flipV: !!it.flipV, crop: it.crop || null,
-           brightness: it.brightness ?? 1, contrast: it.contrast ?? 1, saturation: it.saturation ?? 1 };
+           brightness: it.brightness ?? 1, contrast: it.contrast ?? 1, saturation: it.saturation ?? 1, deco: it.deco || null };
 }
 // photo format: A = short side, B = long side (mm) and a label
 const isCamera = () => state.settings.format === "camera";
@@ -104,7 +104,7 @@ function pump() {
     workBlob(it.id)
       .then((blob) => {
         if (!blob) throw new Error("Photo not found in browser storage");
-        return PP.render(itemPayload(it), blob, Math.round(f.w * k), Math.round(f.h * k), 1, f.turn);
+        return PP.render(itemPayload(it), blob, Math.round(f.w * k), Math.round(f.h * k), 1, f.turn, f.w);
       })
       .then((c) => PP.toBlob(c, 0.88))
       .then((b) => {
@@ -306,6 +306,7 @@ $("#photoMenu").addEventListener("click", (e) => {
   switch (b.dataset.a) {
     case "mask": closePhotoMenu(); return openMask(u);
     case "edit": closePhotoMenu(); return openEditor(u);
+    case "deco": closePhotoMenu(); return openDeco(u);
     case "dup": closePhotoMenu(); duplicate(u); return status("Photo duplicated.");
     case "left": case "right": moveItem(u, b.dataset.a === "left" ? -1 : 1); return openPhotoMenu(u, { type: "move" }); // stay open for further moves
     case "del":
@@ -432,7 +433,7 @@ $("#btnView").onclick = async () => {
 };
 $("#btnClear").onclick = () => {
   if (!state.items.length || !confirm(`Remove all ${state.items.length} photos from this browser?`)) return;
-  PP.store.clear();
+  for (const id of new Set(state.items.map((x) => x.id))) PP.store.del(id); // own sticker images stay
   state.items = []; itemsChanged(); status("All photos removed.");
 };
 
@@ -669,6 +670,263 @@ document.addEventListener("keydown", (e) => {
   if (!D.hidden) { if (e.key === "Escape") closeMask(); if (e.key === "Enter" && e.target.tagName !== "BUTTON") $("#maskOk").click(); }
   else if (!$("#marks").hidden && e.key === "Escape") $("#marks").hidden = true;
 });
+
+
+// ------------------------------------------------------------ stickers & frame (drawn into the print by js/deco.js)
+const DD = $("#deco"), SWATCHES = ["#e5484d", "#ff7eb6", "#ff8a00", "#f5b301", "#2fbf71", "#2f7cf6", "#8e5cf7", "#8a4a2b", "#ffffff", "#1a1a1a"];
+const MY_STORE = "photoprint-stickers";
+let decoItem = null, deco = null, sel = -1, frameForAll = false;
+const stg = { W: 0, H: 0, mmW: 36, mmH: 36 };
+const measure = document.createElement("canvas").getContext("2d");
+function myImages() { try { return JSON.parse(localStorage.getItem(MY_STORE) || "[]"); } catch (e) { return []; } }
+function saveMyImages(l) { try { localStorage.setItem(MY_STORE, JSON.stringify(l)); } catch (e) { /* ignore */ } }
+const frameDefault = () => Math.round(Math.max(0.8, Math.min(8, Math.min(stg.mmW, stg.mmH) * 0.05)) * 10) / 10;
+
+async function openDeco(u) {
+  const it = state.items.find((x) => x.uid === u); if (!it) return;
+  decoItem = it; deco = structuredClone(it.deco || {}); deco.frame ||= { type: "none" }; deco.stickers ||= [];
+  sel = -1; frameForAll = false; $("#frameAll").checked = false;
+  const f = fmt(), z = PP.itemSize(it, f.A, f.B); stg.mmW = z.w; stg.mmH = z.h;
+  $("#decoTitle").textContent = it.name;
+  DD.querySelector(".deco-visible").hidden = !isCamera();
+  DD.hidden = false; showTab("stickers");
+  fillShapes(); fillMyImages(); fillFrame(); showSelected();
+  await DECO.loadFonts();
+  await layoutStage();
+}
+async function layoutStage() {
+  if (DD.hidden) return;
+  const area = DD.querySelector(".deco-area"), hint = DD.querySelector(".deco-hint");
+  const cs = getComputedStyle(area), a = stg.mmW / stg.mmH;
+  const aw = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
+  const ah = area.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - hint.offsetHeight - (parseFloat(cs.rowGap) || 0) - 24;
+  const h = Math.max(80, Math.min(ah, aw / a)), w = h * a;
+  stg.W = w; stg.H = h;
+  const el = $("#decoStage"); el.style.width = w + "px"; el.style.height = h + "px";
+  const dpr = window.devicePixelRatio || 1;
+  for (const c of [$("#decoPhoto"), $("#decoLayer")]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const blob = await workBlob(decoItem.id);
+  const c = await PP.render({ ...itemPayload(decoItem), deco: null }, blob, $("#decoPhoto").width, $("#decoPhoto").height, 1, false, stg.mmW);
+  $("#decoPhoto").getContext("2d").drawImage(c, 0, 0);
+  redraw();
+}
+let drawing = false, drawAgain = false;
+async function redraw() {
+  if (drawing) { drawAgain = true; return; }
+  drawing = true;
+  try {
+    do {
+      drawAgain = false;
+      const cv = $("#decoLayer"), off = document.createElement("canvas"); off.width = cv.width; off.height = cv.height;
+      await DECO.draw(off.getContext("2d"), deco, off.width, off.height, off.width / stg.mmW);
+      const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(off, 0, 0);
+    } while (drawAgain);
+  } finally { drawing = false; }
+  placeSel();
+}
+function placeSel() {
+  const el = $("#decoSel"), st = deco?.stickers[sel];
+  if (!st) { el.hidden = true; return; }
+  const b = DECO.box(measure, st, stg.W, stg.H);
+  Object.assign(el.style, { left: st.x * stg.W - b.w / 2 + "px", top: st.y * stg.H - b.h / 2 + "px", width: b.w + "px", height: b.h + "px",
+    transform: `rotate(${st.r || 0}deg)` });
+  el.hidden = false;
+}
+function select(i) { sel = i; showSelected(); placeSel(); }
+function addSticker(st) { deco.stickers.push({ x: 0.5, y: 0.5, r: 0, ...st }); select(deco.stickers.length - 1); redraw(); }
+function showTab(t) {
+  DD.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+  DD.querySelectorAll("[data-pane]").forEach((p) => p.hidden = p.dataset.pane !== t);
+}
+DD.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+function swatches(el, current, onPick) {
+  el.innerHTML = "";
+  for (const c of SWATCHES) {
+    const b = document.createElement("button"); b.type = "button"; b.style.background = c; b.title = c; b.setAttribute("aria-label", "Colour " + c);
+    b.setAttribute("aria-pressed", String(c.toLowerCase() === String(current || "").toLowerCase())); b.onclick = () => onPick(c); el.appendChild(b);
+  }
+}
+// --- stickers
+function fillShapes() {
+  const g = $("#shapeGrid"); g.innerHTML = "";
+  for (const [k, sh] of Object.entries(DECO.SHAPES)) {
+    const b = document.createElement("button"); b.type = "button"; b.title = sh.name; b.setAttribute("aria-label", "Add " + sh.name);
+    b.innerHTML = DECO.shapeSvg(k);
+    b.onclick = () => addSticker({ kind: "shape", shape: k, color: sh.color, s: 0.3 });
+    g.appendChild(b);
+  }
+}
+const thumbs = new Map();
+async function fillMyImages() {
+  const g = $("#myImages"); g.innerHTML = "";
+  for (const m of myImages()) {
+    const w = document.createElement("div"); w.className = "my";
+    const b = document.createElement("button"); b.type = "button"; b.title = m.name; b.style.width = "100%";
+    b.onclick = () => addSticker({ kind: "image", img: m.id, ar: m.h / m.w, s: 0.5, shadow: false });
+    const img = document.createElement("img"); img.alt = m.name; b.appendChild(img);
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Remove from my images";
+    x.onclick = (e) => { e.stopPropagation(); removeMyImage(m); };
+    w.append(b, x); g.appendChild(w);
+    (async () => {
+      if (!thumbs.has(m.id)) { const blob = await PP.store.get("stk-" + m.id + "/png"); if (blob) thumbs.set(m.id, URL.createObjectURL(blob)); }
+      if (thumbs.has(m.id)) img.src = thumbs.get(m.id);
+    })();
+  }
+  const add = document.createElement("button"); add.type = "button"; add.className = "add-img"; add.textContent = "+"; add.title = "Add your own PNG image";
+  add.onclick = () => $("#myImageFile").click(); g.appendChild(add);
+}
+async function addMyImages(files) {
+  const list = myImages(); let n = 0;
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+      const blob = await new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("encoding failed")), "image/png"));
+      const id = newId(); await PP.store.put("stk-" + id + "/png", blob);
+      list.push({ id, name: f.name, w: c.width, h: c.height }); n++;
+      if (deco && n === 1) addSticker({ kind: "image", img: id, ar: c.height / c.width, s: 0.5, shadow: false });
+    } catch (e) { status(`${f.name}: not readable`, true); }
+  }
+  saveMyImages(list); fillMyImages();
+}
+$("#myImageFile").onchange = (e) => { addMyImages([...e.target.files]); e.target.value = ""; };
+async function removeMyImage(m) {
+  const used = state.items.filter((it) => (it.deco?.stickers || []).some((s) => s.img === m.id)).length + (deco.stickers.some((s) => s.img === m.id) ? 1 : 0);
+  if (!confirm(used ? `“${m.name}” is used on ${used} photo(s). Remove it from there and from your images?` : `Remove “${m.name}” from your images?`)) return;
+  for (const it of state.items) if (it.deco?.stickers) it.deco.stickers = it.deco.stickers.filter((s) => s.img !== m.id);
+  deco.stickers = deco.stickers.filter((s) => s.img !== m.id); sel = -1;
+  await PP.store.del("stk-" + m.id); DECO.forget(m.id);
+  if (thumbs.has(m.id)) { URL.revokeObjectURL(thumbs.get(m.id)); thumbs.delete(m.id); }
+  saveMyImages(myImages().filter((x) => x.id !== m.id)); fillMyImages(); showSelected(); redraw(); draw();
+}
+// --- text
+let textFont = "inter";
+function showFont() { $("#decoFont").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.font === textFont)); }
+$("#decoFont").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  textFont = b.dataset.font; showFont();
+  const st = deco.stickers[sel]; if (st?.kind === "text") { st.font = textFont; redraw(); }
+});
+$("#decoAddText").onclick = () => {
+  const t = $("#decoText").value.trim() || "Text";
+  addSticker({ kind: "text", text: t, font: textFont, color: "#ffffff", s: 0.13, y: 0.82 });
+};
+$("#decoText").addEventListener("input", () => {
+  const st = deco.stickers[sel]; if (st?.kind === "text") { st.text = $("#decoText").value || " "; redraw(); }
+});
+// --- frame
+function fillFrame() {
+  const fr = deco.frame, g = $("#frameGrid"); g.innerHTML = "";
+  for (const [k, f] of Object.entries(DECO.FRAMES)) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = f.name; b.setAttribute("aria-pressed", String((fr.type || "none") === k));
+    b.onclick = () => {
+      fr.type = k; fr.width ||= frameDefault(); fr.color ||= "#ffffff"; fr.color2 ||= "#e5484d";
+      fillFrame(); redraw();
+    };
+    g.appendChild(b);
+  }
+  const on = fr.type && fr.type !== "none";
+  $("#frameOpts").hidden = !on; if (!on) return;
+  $("#frameWidth").value = fr.width; $("#frameWidthOut").textContent = (+fr.width).toFixed(1) + " mm";
+  swatches($("#frameColors"), fr.color, (c) => { fr.color = c; fillFrame(); redraw(); });
+  $("#frameColors2Wrap").hidden = !DECO.FRAMES[fr.type].pattern;
+  swatches($("#frameColors2"), fr.color2, (c) => { fr.color2 = c; fillFrame(); redraw(); });
+}
+$("#frameWidth").oninput = (e) => { deco.frame.width = +e.target.value; $("#frameWidthOut").textContent = (+e.target.value).toFixed(1) + " mm"; redraw(); };
+$("#frameAll").onchange = (e) => { frameForAll = e.target.checked; };
+// --- selected sticker
+function showSelected() {
+  const st = deco?.stickers[sel], box = $("#decoSelected");
+  box.hidden = !st; if (!st) return;
+  const colourable = st.kind === "text" || (st.kind === "shape" && !DECO.SHAPES[st.shape]?.fixed);
+  $("#selColors").hidden = !colourable;
+  if (colourable) swatches($("#selColors"), st.color, (c) => { st.color = c; showSelected(); redraw(); });
+  $("#selFill").hidden = st.kind !== "image";
+  $("#selShadow").checked = st.shadow !== false;
+  if (st.kind === "text") { $("#decoText").value = st.text; textFont = st.font || "inter"; showFont(); }
+}
+$("#selShadow").onchange = (e) => { const st = deco.stickers[sel]; if (st) { st.shadow = e.target.checked; redraw(); } };
+$("#selDup").onclick = () => { const st = deco.stickers[sel]; if (st) addSticker({ ...structuredClone(st), x: Math.min(0.95, st.x + 0.06), y: Math.min(0.95, st.y + 0.06) }); };
+$("#selFront").onclick = () => { if (sel < 0) return; deco.stickers.push(deco.stickers.splice(sel, 1)[0]); select(deco.stickers.length - 1); redraw(); };
+$("#selFill").onclick = () => {
+  const st = deco.stickers[sel]; if (!st || st.kind !== "image") return;
+  const u = Math.min(stg.W, stg.H); Object.assign(st, { x: 0.5, y: 0.5, r: 0, s: Math.max(stg.W / u, stg.H / (u * (st.ar || 1))) }); redraw();
+};
+function removeSel() { if (sel < 0) return; deco.stickers.splice(sel, 1); select(-1); redraw(); }
+$("#selDel").onclick = removeSel;
+// --- moving, resizing and turning on the stage (mouse, pen, touch; two fingers = pinch)
+const stageEl = $("#decoStage"), ptrs = new Map(); let gesture = null, frameReq = 0;
+const ptOf = (e) => { const r = stageEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function hitTest(p) {
+  for (let i = deco.stickers.length - 1; i >= 0; i--) {
+    const st = deco.stickers[i], b = DECO.box(measure, st, stg.W, stg.H), a = -(st.r || 0) * Math.PI / 180;
+    const dx = p.x - st.x * stg.W, dy = p.y - st.y * stg.H, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= b.w / 2 + 6 && Math.abs(ly) <= b.h / 2 + 6) return i;
+  }
+  return -1;
+}
+const soon = () => { cancelAnimationFrame(frameReq); frameReq = requestAnimationFrame(redraw); };
+stageEl.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".ds-del")) { e.preventDefault(); removeSel(); return; }
+  stageEl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, ptOf(e));
+  const st = deco.stickers[sel];
+  if (ptrs.size === 2 && st) { const [a, b] = [...ptrs.values()]; gesture = { mode: "pinch", st0: { ...st }, a, b }; return; }
+  const p = ptOf(e);
+  if (e.target.closest(".ds-handle") && st) { gesture = { mode: "handle", st0: { ...st }, p0: p }; return; }
+  const i = hitTest(p); select(i);
+  gesture = i >= 0 ? { mode: "move", st0: { ...deco.stickers[i] }, p0: p } : null;
+});
+stageEl.addEventListener("pointermove", (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, ptOf(e));
+  const st = deco.stickers[sel]; if (!gesture || !st) return;
+  const g = gesture, W = stg.W, H = stg.H, cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const snap = (r) => { const q = ((r % 360) + 360) % 360; for (const t of [0, 90, 180, 270, 360]) if (Math.abs(q - t) < 3) return r - q + t; return r; };
+  if (g.mode === "move") {
+    const p = ptOf(e); st.x = cl(g.st0.x + (p.x - g.p0.x) / W, 0, 1); st.y = cl(g.st0.y + (p.y - g.p0.y) / H, 0, 1);
+  } else if (g.mode === "handle") {
+    const p = ptOf(e), cx = g.st0.x * W, cy = g.st0.y * H;
+    const d0 = Math.hypot(g.p0.x - cx, g.p0.y - cy) || 1, d1 = Math.hypot(p.x - cx, p.y - cy);
+    const a0 = Math.atan2(g.p0.y - cy, g.p0.x - cx), a1 = Math.atan2(p.y - cy, p.x - cx);
+    st.s = cl(g.st0.s * d1 / d0, 0.03, 4); st.r = snap((g.st0.r || 0) + (a1 - a0) * 180 / Math.PI);
+  } else if (g.mode === "pinch" && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d0 = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y) || 1, d1 = Math.hypot(b.x - a.x, b.y - a.y);
+    const r0 = Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x), r1 = Math.atan2(b.y - a.y, b.x - a.x);
+    st.s = cl(g.st0.s * d1 / d0, 0.03, 4); st.r = snap((g.st0.r || 0) + (r1 - r0) * 180 / Math.PI);
+    st.x = cl(g.st0.x + ((a.x + b.x) / 2 - (g.a.x + g.b.x) / 2) / W, 0, 1); st.y = cl(g.st0.y + ((a.y + b.y) / 2 - (g.a.y + g.b.y) / 2) / H, 0, 1);
+  }
+  placeSel(); soon();
+});
+const endPtr = (e) => {
+  ptrs.delete(e.pointerId);
+  if (gesture?.mode === "pinch" && ptrs.size === 1) { const st = deco.stickers[sel]; gesture = st ? { mode: "move", st0: { ...st }, p0: [...ptrs.values()][0] } : null; }
+  if (!ptrs.size) gesture = null;
+};
+stageEl.addEventListener("pointerup", endPtr); stageEl.addEventListener("pointercancel", endPtr);
+stageEl.addEventListener("wheel", (e) => {   // desktop: mouse wheel resizes the selected sticker, with Shift it turns
+  const st = deco.stickers[sel]; if (!st) return; e.preventDefault();
+  if (e.shiftKey) st.r = (st.r || 0) + (e.deltaY > 0 ? 3 : -3); else st.s = Math.min(4, Math.max(0.03, st.s * (e.deltaY > 0 ? 1 / 1.06 : 1.06)));
+  placeSel(); soon();
+}, { passive: false });
+function closeDeco() { DD.hidden = true; decoItem = null; deco = null; sel = -1; }
+$("#decoCancel").onclick = closeDeco;
+$("#decoOk").onclick = () => {
+  if (!decoItem) return;
+  decoItem.deco = DECO.empty(deco) ? null : deco;
+  if (frameForAll) for (const it of state.items) if (it !== decoItem) {
+    const d = structuredClone(it.deco || {}); d.stickers ||= []; d.frame = structuredClone(deco.frame);
+    it.deco = DECO.empty(d) ? null : d;
+  }
+  closeDeco(); draw();
+  if (frameForAll) status("Frame used for all photos.");
+};
+document.addEventListener("keydown", (e) => {
+  if (DD.hidden) return;
+  if (e.key === "Escape") closeDeco();
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel >= 0 && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); removeSel(); }
+});
+addEventListener("resize", debounce(() => layoutStage(), 150));
 
 // ------------------------------------------------------------ TOAST UI Image Editor
 const SVG = "vendor/tui/svg/";

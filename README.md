@@ -41,6 +41,10 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 - **Mask:** drag and zoom the photo under a fixed mask in the shape of the print, rotate in 90° steps or freely (straighten ±45°),
   flip horizontally or vertically, adjust brightness, contrast and saturation. When rotating, the photo zooms in just
   enough that no empty corners are printed. Shows the print resolution in dpi and, for 36 mm photos, the area that stays visible in the camera.
+- **Stickers & frame:** hearts, stars, sparkles, flowers and more, text (clean or handwritten), your own PNG images with
+  transparency (e.g. a frame or a logo, can fill the whole print) and frames (border, instant photo, line, rounded corners,
+  hearts, stars, dots). Move, resize and turn them with the mouse or two fingers. Everything is drawn into the print,
+  so the PDF holds one finished image per photo. Your own images stay in the browser for later prints.
 - **Image editor:** [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, text, drawing,
   shapes, crop, flip and rotate.
 - **Paper sizes:** A3, A4, A5, A6, Letter, Legal, 4×6 in, 5×7 in, 10×15 cm, 13×18 cm, portrait or landscape,
@@ -122,6 +126,7 @@ Browser support: current Chrome, Edge, Firefox and Safari.
 | [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6 | MIT |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 | MIT |
 | [Inter](https://rsms.me/inter/) font 4 (via Fontsource), bundled | SIL Open Font License 1.1 |
+| [Caveat](https://github.com/googlefonts/caveat) font (via Fontsource), bundled, for handwritten text | SIL Open Font License 1.1 |
 | [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 ([libheif](https://github.com/strukturag/libheif)) | LGPL-3.0, used unmodified as a separate file |
 
 License texts are in `vendor/`.

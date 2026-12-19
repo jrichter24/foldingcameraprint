@@ -2,6 +2,7 @@
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("vendor/inter/inter-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("vendor/inter/inter-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("vendor/inter/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-weight: 700; font-display: swap; src: url("vendor/caveat/caveat-latin-700-normal.woff2") format("woff2"); }
 
 :root {
   --bg: #f9f8f6; --panel: #fff; --line: #ebe9e5; --hover: #efeeea; --text: #1a1a1a; --muted: #6b6b6b; --faint: #8a8a8a;
@@ -294,6 +295,46 @@ body.dragging #dropzone { display: flex; }
 .mask-panel .small-tool { width: 30px; height: 30px; grid-row: 2; grid-column: 3; }
 .buttonrow.bottom { margin-top: auto; justify-content: flex-end; }
 .mask-panel .small-button { font-size: 12.5px; height: 32px; }
+/* stickers & frame */
+.deco-area { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; }
+.deco-stage { flex: none; position: relative; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 6px 30px rgba(0,0,0,.4); }
+.deco-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.deco-visible { position: absolute; left: 5.556%; right: 5.556%; top: 0; bottom: 5.556%; border: 1px dashed #ffd400; pointer-events: none; }
+.deco-sel { position: absolute; border: 1.5px solid var(--accent); outline: 1px solid rgba(255,255,255,.8); pointer-events: none; transform-origin: center; }
+.deco-sel .ds-handle, .deco-sel .ds-del { pointer-events: auto; position: absolute; width: 24px; height: 24px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.deco-sel .ds-handle { right: -12px; bottom: -12px; background: var(--accent); border: 3px solid #fff; cursor: nwse-resize; }
+.deco-sel .ds-del { left: -12px; top: -12px; background: #fff; color: var(--danger); border: 0; padding: 0; font-size: 17px; line-height: 24px; cursor: pointer; }
+.deco-hint { margin: 0; color: #9a9a9a; font-size: 12.5px; text-align: center; }
+.deco-tabs { display: flex; gap: 3px; background: var(--hover); padding: 3px; border-radius: 12px; }
+.mask-panel .deco-tabs button { flex: 1; border: 0; background: transparent; height: 32px; border-radius: 9px; }
+.mask-panel .deco-tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.deco-tab { display: flex; flex-direction: column; gap: 10px; }
+.deco-tab[hidden], .deco-selected[hidden] { display: none; }
+.shape-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mask-panel .shape-grid button { height: auto; aspect-ratio: 1; padding: 7px; border-radius: 10px; border: 1px solid transparent; background: #efedea; position: relative; }
+.mask-panel .shape-grid button:hover { border-color: #c9c6c0; }
+.shape-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mask-panel .shape-grid .add-img { font-size: 22px; color: var(--muted); background: #fff; border: 1px dashed #c9c6c0; }
+.mask-panel .shape-grid .x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 9px; border: 0; background: #fff;
+  color: var(--danger); font-size: 12px; line-height: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: none; }
+.mask-panel .shape-grid .my:hover .x, .mask-panel .shape-grid .my:focus-within .x { display: block; }
+@media (pointer: coarse) { .mask-panel .shape-grid .x { display: block; } }
+.deco-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.deco-sub small { color: var(--faint); margin-left: 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+.mask-panel .swatches button { width: 26px; height: 26px; padding: 0; border-radius: 13px; border: 2px solid #fff; box-shadow: 0 0 0 1px #d4d1cb; }
+.mask-panel .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.frame-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mask-panel .frame-grid button { height: 34px; font-size: 13px; padding: 0 8px; }
+.mask-panel .frame-grid button[aria-pressed="true"] { background: var(--text); color: #fff; border-color: var(--text); }
+#frameOpts { display: flex; flex-direction: column; gap: 8px; }
+.deco-range { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.deco-range input { accent-color: var(--text); }
+.deco-range output { font-size: 13px; color: #444; min-width: 52px; text-align: right; }
+#decoText { width: 100%; box-sizing: border-box; border: 1px solid #e2e0dc; border-radius: 10px; padding: 8px 10px; font: inherit; resize: vertical; }
+.mask-panel .seg button.hand { font-family: Caveat, cursive; font-size: 17px; font-weight: 700; }
+.deco-selected { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.mask-panel .danger-text { color: var(--danger); }
 #editor { flex-direction: column; }
 #editorHost { flex: 1; min-height: 0; }
 .editor-buttons { position: absolute; top: 12px; right: 16px; z-index: 30; display: flex; gap: 8px; }
@@ -344,7 +385,9 @@ body.dragging #dropzone { display: flex; }
   .welcome .no-phone { display: none; }
   .welcome .only-phone { display: inline; }
   /* mask dialog: photo on top, controls below (scrolling), Cancel / Apply always visible */
-  #mask { flex-direction: column; }
+  #mask, #deco { flex-direction: column; }
+  .deco-area { flex: none; height: 50vh; height: 50dvh; padding: 10px; gap: 6px; }
+  .deco-hint { font-size: 11.5px; }
   .mask-area { flex: none; height: 46vh; height: 46dvh; padding: 10px; }
   .mask-panel { flex: 1; min-height: 0; width: auto; margin: 0 8px 8px; padding: 16px 16px 0; gap: 14px; }
   .mask-panel .buttonrow.bottom { position: sticky; bottom: 0; margin-top: auto; padding: 10px 0 14px; background: var(--panel); }
