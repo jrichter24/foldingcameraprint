@@ -118,15 +118,110 @@
     ctx.restore();
   }
 
+  // ------------------------------------------------------------ realistic frames: textures and moulding are computed here
+  // (no image files: sharp at any size, same result in preview and PDF thanks to a fixed random seed)
+  function hash(x, y, seed) { let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+  function noise(x, y, seed) {   // smooth value noise
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const mix = (c1, c2, t) => [c1[0] + (c2[0] - c1[0]) * t, c1[1] + (c2[1] - c1[1]) * t, c1[2] + (c2[2] - c1[2]) * t];
+  // material: colour at a point (x along the side, y across it, both mm)
+  // wood: growth rings run along the side, wavy (domain warp), with uneven spacing, fine pores and darker latewood
+  function wood(x, y, sd, light, dark, pore, ringsPerMm) {
+    const warp = noise(x * 0.012, y * 0.08, sd) * 3.2 + noise(x * 0.05, y * 0.3, sd + 3) * 0.9;
+    const r = (y * ringsPerMm + warp) * (1 + 0.25 * noise(x * 0.004, 0, sd + 4));
+    const f = r - Math.floor(r), late = Math.pow(Math.max(0, Math.sin(f * Math.PI)), 6);   // thin dark band per ring
+    const fib = noise(x * 0.9, y * 18, sd + 2), pores = Math.max(0, noise(x * 0.35, y * 26, sd + 5) - 0.72) * 3.5;
+    const tone = noise(x * 0.008, y * 0.05, sd + 6);   // slow colour variation along the board
+    let c = mix(light, dark, 0.15 + tone * 0.25);
+    c = mix(c, dark, late * 0.65 + fib * 0.12);
+    return mix(c, pore, Math.min(1, pores) * 0.6);
+  }
+  const MATERIALS = {
+    oak: (x, y, sd) => wood(x, y, sd, [212, 166, 108], [146, 98, 54], [96, 62, 32], 0.75),
+    walnut: (x, y, sd) => wood(x, y, sd, [122, 80, 52], [58, 34, 22], [34, 20, 12], 0.9),
+    whitewood: (x, y, sd) => {
+      const g = wood(x, y, sd, [250, 247, 240], [222, 214, 200], [205, 196, 182], 0.6);
+      return mix(g, [248, 246, 241], 0.45);   // painted: the grain shows only faintly
+    },
+    silver: (x, y, sd) => {   // brushed along the side
+      const b = noise(x * 0.02, y * 9, sd) * 0.55 + noise(x * 0.3, y * 40, sd + 1) * 0.45;
+      return mix([150, 154, 160], [222, 226, 232], b);
+    },
+    gold: (x, y, sd) => {
+      const b = noise(x * 0.02, y * 8, sd) * 0.6 + noise(x * 0.3, y * 35, sd + 1) * 0.4;
+      return mix([170, 126, 40], [240, 204, 112], b);
+    },
+    black: (x, y, sd) => { const b = noise(x * 0.05, y * 6, sd) * 0.5 + noise(x * 0.6, y * 30, sd + 1) * 0.5; return mix([22, 22, 24], [44, 44, 48], b); },
+  };
+  // moulding profile: height across the frame (0 = outer edge, 1 = edge at the photo)
+  const PROFILES = {
+    classic: (t) => t < 0.12 ? Math.sin(t / 0.12 * Math.PI / 2) * 0.6 : t < 0.6 ? 0.6 + (t - 0.12) * 0.25 : t < 0.86 ? 0.72 - Math.sin((t - 0.6) / 0.26 * Math.PI) * 0.18 : 0.72 + Math.sin((t - 0.86) / 0.14 * Math.PI) * 0.12,
+    flat: (t) => t < 0.08 ? t / 0.08 * 0.3 : t > 0.9 ? 0.3 - (t - 0.9) / 0.1 * 0.12 : 0.3,
+    round: (t) => Math.sin(t * Math.PI) * 0.9,
+  };
+  function realFrame(ctx, fr, W, H, k, def) {
+    const w = Math.max(2, Math.round((fr.width || 3) * k)), mat = MATERIALS[def.mat], prof = PROFILES[def.profile];
+    const spec = def.mat === "silver" || def.mat === "gold" || def.mat === "black" ? 1 : 0;
+    const sides = [ // [length, outward normal, transform to page]
+      { len: W, n: [0, -1], tr: [1, 0, 0, 1, 0, 0] },
+      { len: H, n: [1, 0], tr: [0, 1, -1, 0, W, 0] },
+      { len: W, n: [0, 1], tr: [-1, 0, 0, -1, W, H] },
+      { len: H, n: [-1, 0], tr: [0, -1, 1, 0, 0, H] },
+    ];
+    const Lx = -0.62, Ly = -0.78;   // light from the top left
+    sides.forEach((sd, i) => {
+      const c = document.createElement("canvas"); c.width = Math.ceil(sd.len); c.height = w;
+      const cx = c.getContext("2d"), img = cx.createImageData(c.width, w), d = img.data;
+      const dot = sd.n[0] * Lx + sd.n[1] * Ly, seed = 17 + i * 31;
+      const shadeRow = [];
+      for (let y = 0; y < w; y++) {
+        const t = (y + 0.5) / w, e = 1 / w;
+        const slope = (prof(Math.min(1, t + e)) - prof(Math.max(0, t - e))) / (2 * e);   // dh/dt
+        const lit = Math.max(-1, Math.min(1, slope * 0.55 * dot));
+        const sheen = spec * Math.exp(-Math.pow((t - 0.38) / 0.16, 2)) * (dot > 0 ? 0.32 : 0.16);   // soft reflection on metal
+        shadeRow.push({ shade: 0.86 + lit * 0.42 - (1 - prof(t)) * 0.12 + sheen, glint: spec * Math.pow(Math.max(0, lit), 3) * 0.9 });
+      }
+      for (let y = 0; y < w; y++) {
+        const ymm = y / k, { shade, glint } = shadeRow[y];
+        for (let x = 0; x < c.width; x++) {
+          const col = mat(x / k, ymm, seed), o = (y * c.width + x) * 4;
+          d[o] = col[0] * shade + 255 * glint; d[o + 1] = col[1] * shade + 255 * glint; d[o + 2] = col[2] * shade + 255 * glint; d[o + 3] = 255;
+        }
+      }
+      cx.putImageData(img, 0, 0);
+      ctx.save();
+      ctx.transform(...sd.tr);   // side drawn at the top, then turned into place; mitred corners by clipping
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sd.len, 0); ctx.lineTo(sd.len - w, w); ctx.lineTo(w, w); ctx.closePath(); ctx.clip();
+      ctx.drawImage(c, 0, 0);
+      ctx.restore();
+    });
+    // the frame casts a soft shadow onto the photo (stronger at the top and left) and the mitre joints get a fine line
+    const sh = Math.max(2, w * 0.22);
+    const band = (x0, y0, x1, y1, a) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, "rgba(0,0,0,0)"); return g; };
+    ctx.fillStyle = band(0, w, 0, w + sh, 0.38); ctx.fillRect(w, w, W - 2 * w, sh);
+    ctx.fillStyle = band(w, 0, w + sh, 0, 0.32); ctx.fillRect(w, w, sh, H - 2 * w);
+    ctx.fillStyle = band(0, H - w, 0, H - w - sh * 0.6, 0.16); ctx.fillRect(w, H - w - sh * 0.6, W - 2 * w, sh * 0.6);
+    ctx.fillStyle = band(W - w, 0, W - w - sh * 0.6, 0, 0.16); ctx.fillRect(W - w - sh * 0.6, w, sh * 0.6, H - 2 * w);
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = Math.max(0.5, k * 0.06);
+    ctx.beginPath(); for (const [a, b] of [[[0, 0], [w, w]], [[W, 0], [W - w, w]], [[W, H], [W - w, H - w]], [[0, H], [w, H - w]]]) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.stroke();
+  }
+
   // ------------------------------------------------------------ frames (k = px per mm)
   const FRAMES = {
     none: { name: "None" }, border: { name: "Border" }, instant: { name: "Instant photo" }, line: { name: "Line" },
     rounded: { name: "Rounded corners" }, hearts: { name: "Hearts", pattern: true }, stars: { name: "Stars", pattern: true }, dots: { name: "Dots", pattern: true },
+    oak: { name: "Oak", real: true, mat: "oak", profile: "classic" }, walnut: { name: "Walnut", real: true, mat: "walnut", profile: "classic" },
+    whitewood: { name: "White wood", real: true, mat: "whitewood", profile: "round" }, silver: { name: "Silver", real: true, mat: "silver", profile: "flat" },
+    gold: { name: "Gold", real: true, mat: "gold", profile: "classic" }, black: { name: "Black", real: true, mat: "black", profile: "flat" },
   };
   function drawFrame(ctx, fr, W, H, k) {
     if (!fr || !fr.type || fr.type === "none") return;
     const w = Math.max(0.2, fr.width || 2) * k, col = fr.color || "#ffffff";
     ctx.save(); ctx.shadowColor = "transparent";
+    if (FRAMES[fr.type]?.real) { realFrame(ctx, fr, W, H, k, FRAMES[fr.type]); ctx.restore(); return; }
     const ring = (t, r, b, l) => { const p = new Path2D(); p.rect(0, 0, W, H); p.rect(l, t, W - l - r, H - t - b); ctx.fillStyle = col; ctx.fill(p, "evenodd"); };
     if (fr.type === "border" || FRAMES[fr.type].pattern) ring(w, w, w, w);
     else if (fr.type === "instant") ring(w, w, w * 3.2, w);

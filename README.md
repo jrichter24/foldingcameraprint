@@ -42,8 +42,9 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
   flip horizontally or vertically, adjust brightness, contrast and saturation. When rotating, the photo zooms in just
   enough that no empty corners are printed. Shows the print resolution in dpi and, for 36 mm photos, the area that stays visible in the camera.
 - **Stickers & frame:** hearts, stars, sparkles, flowers and more, text (clean or handwritten), your own PNG images with
-  transparency (e.g. a frame or a logo, can fill the whole print) and frames (border, instant photo, line, rounded corners,
-  hearts, stars, dots). Move, resize and turn them with the mouse or two fingers. Everything is drawn into the print,
+  transparency (e.g. a frame or a logo, can fill the whole print) and frames: simple (border, instant photo, line, rounded corners,
+  hearts, stars, dots) or realistic picture frames (oak, walnut, white wood, silver, gold, black) with moulding, light and mitred
+  corners. The wood and metal textures are computed in the browser, so they stay sharp at any size and need no image files. Move, resize and turn them with the mouse or two fingers. Everything is drawn into the print,
   so the PDF holds one finished image per photo. Your own images stay in the browser for later prints.
 - **Image editor:** [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, text, drawing,
   shapes, crop, flip and rotate.

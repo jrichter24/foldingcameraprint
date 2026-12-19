@@ -680,7 +680,7 @@ const stg = { W: 0, H: 0, mmW: 36, mmH: 36 };
 const measure = document.createElement("canvas").getContext("2d");
 function myImages() { try { return JSON.parse(localStorage.getItem(MY_STORE) || "[]"); } catch (e) { return []; } }
 function saveMyImages(l) { try { localStorage.setItem(MY_STORE, JSON.stringify(l)); } catch (e) { /* ignore */ } }
-const frameDefault = () => Math.round(Math.max(0.8, Math.min(8, Math.min(stg.mmW, stg.mmH) * 0.05)) * 10) / 10;
+const frameDefault = (real) => Math.round(Math.max(real ? 2 : 0.8, Math.min(real ? 12 : 8, Math.min(stg.mmW, stg.mmH) * (real ? 0.08 : 0.05))) * 10) / 10;
 
 async function openDeco(u) {
   const it = state.items.find((x) => x.uid === u); if (!it) return;
@@ -817,17 +817,30 @@ $("#decoText").addEventListener("input", () => {
 // --- frame
 function fillFrame() {
   const fr = deco.frame, g = $("#frameGrid"); g.innerHTML = "";
-  for (const [k, f] of Object.entries(DECO.FRAMES)) {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = f.name; b.setAttribute("aria-pressed", String((fr.type || "none") === k));
-    b.onclick = () => {
-      fr.type = k; fr.width ||= frameDefault(); fr.color ||= "#ffffff"; fr.color2 ||= "#e5484d";
-      fillFrame(); redraw();
-    };
-    g.appendChild(b);
+  const groups = [["Simple", (f) => !f.real], ["Realistic", (f) => f.real]];
+  for (const [title, pick] of groups) {
+    const h = document.createElement("p"); h.className = "deco-sub frame-group"; h.textContent = title; g.appendChild(h);
+    for (const [k, f] of Object.entries(DECO.FRAMES).filter(([, f]) => pick(f))) {
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", String((fr.type || "none") === k));
+      if (f.real) {   // small sample of the material, drawn by the same code as the print
+        const c = document.createElement("canvas"); c.width = 36; c.height = 24; c.className = "frame-chip";
+        const x = c.getContext("2d"); x.fillStyle = "#9cc3ea"; x.fillRect(0, 0, 36, 24); DECO.drawFrame(x, { type: k, width: 1.6 }, 36, 24, 5);
+        b.appendChild(c);
+      }
+      b.append(f.name);
+      b.onclick = () => {
+        const wasReal = !!DECO.FRAMES[fr.type]?.real;
+        fr.type = k; fr.color ||= "#ffffff"; fr.color2 ||= "#e5484d";
+        if (!fr.width || wasReal !== !!f.real) fr.width = frameDefault(f.real);   // realistic frames start a little wider
+        fillFrame(); redraw();
+      };
+      g.appendChild(b);
+    }
   }
-  const on = fr.type && fr.type !== "none";
+  const on = fr.type && fr.type !== "none", real = !!DECO.FRAMES[fr.type]?.real;
   $("#frameOpts").hidden = !on; if (!on) return;
   $("#frameWidth").value = fr.width; $("#frameWidthOut").textContent = (+fr.width).toFixed(1) + " mm";
+  $("#frameColorsWrap").hidden = real;
   swatches($("#frameColors"), fr.color, (c) => { fr.color = c; fillFrame(); redraw(); });
   $("#frameColors2Wrap").hidden = !DECO.FRAMES[fr.type].pattern;
   swatches($("#frameColors2"), fr.color2, (c) => { fr.color2 = c; fillFrame(); redraw(); });

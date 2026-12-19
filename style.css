@@ -325,7 +325,10 @@ body.dragging #dropzone { display: flex; }
 .mask-panel .swatches button { width: 26px; height: 26px; padding: 0; border-radius: 13px; border: 2px solid #fff; box-shadow: 0 0 0 1px #d4d1cb; }
 .mask-panel .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
 .frame-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.mask-panel .frame-grid button { height: 34px; font-size: 13px; padding: 0 8px; }
+.mask-panel .frame-grid button { height: 34px; font-size: 13px; padding: 0 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.frame-grid .frame-group { grid-column: 1 / -1; margin-top: 4px; }
+.frame-chip { width: 30px; height: 20px; border-radius: 2px; flex: none; }
+#frameColorsWrap[hidden], #frameColors2Wrap[hidden], #frameOpts[hidden] { display: none; }
 .mask-panel .frame-grid button[aria-pressed="true"] { background: var(--text); color: #fff; border-color: var(--text); }
 #frameOpts { display: flex; flex-direction: column; gap: 8px; }
 .deco-range { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
