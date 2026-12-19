@@ -33,7 +33,8 @@ function userPresets() { try { return JSON.parse(localStorage.getItem(PRESET_STO
 function itemPayload(it) {
   return { id: it.id, w: it.w, h: it.h, orient: it.orient || "auto", rotation: it.rotation || 0, angle: it.angle || 0,
            flipH: !!it.flipH, flipV: !!it.flipV, crop: it.crop || null,
-           brightness: it.brightness ?? 1, contrast: it.contrast ?? 1, saturation: it.saturation ?? 1, deco: it.deco || null };
+           brightness: it.brightness ?? 1, contrast: it.contrast ?? 1, saturation: it.saturation ?? 1,
+           filter: it.filter || "none", filterStrength: it.filterStrength ?? 1, deco: it.deco || null };
 }
 // photo format: A = short side, B = long side (mm) and a label
 const isCamera = () => state.settings.format === "camera";
@@ -305,7 +306,6 @@ $("#photoMenu").addEventListener("click", (e) => {
   const b = e.target.closest("button"), u = menuUid; if (!b || !u) return;
   switch (b.dataset.a) {
     case "mask": closePhotoMenu(); return openMask(u);
-    case "edit": closePhotoMenu(); return openEditor(u);
     case "deco": closePhotoMenu(); return openDeco(u);
     case "dup": closePhotoMenu(); duplicate(u); return status("Photo duplicated.");
     case "left": case "right": moveItem(u, b.dataset.a === "left" ? -1 : 1); return openPhotoMenu(u, { type: "move" }); // stay open for further moves
@@ -532,6 +532,8 @@ function openMask(u) {
   for (const k of SLIDERS) $("#" + k).value = maskItem[k];
   $("#visibleGroup").hidden = !isCamera();
   showOrient();
+  $("#revert").hidden = !(it.ver > 0);
+  maskItem.filter ||= "none"; maskItem.filterStrength ??= 1; fillFilters(); showFilter();
   $("#maskGrid").checked = !!state.settings.maskGrid; D.classList.toggle("show-grid", !!state.settings.maskGrid);
   showSliders();
   D.hidden = false;
@@ -643,15 +645,49 @@ $("#angle").addEventListener("input", () => {
   D.classList.add("straightening"); clearTimeout(straightenTimer);
   straightenTimer = setTimeout(() => D.classList.remove("straightening"), 900);
 });
+// ------------------------------------------------------------ filters (colour matrices from js/core.js)
+// live preview: the same matrix as an SVG feColorMatrix behind the CSS filters of the mask image
+function showFilter() {
+  const m = PP.filterMatrix(maskItem.filter, maskItem.filterStrength);
+  if (m) {
+    const v = [...m.slice(0, 3), 0, m[3], ...m.slice(4, 7), 0, m[7], ...m.slice(8, 11), 0, m[11], 0, 0, 0, 1, 0];
+    $("#ppFilterMatrix").setAttribute("values", v.map((x) => +x.toFixed(4)).join(" "));
+    D.style.setProperty("--pp-filter", "url(#ppFilter)");
+  } else D.style.setProperty("--pp-filter", " ");
+  D.querySelectorAll("[data-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === maskItem.filter)));
+  $("#filterStrengthRow").hidden = !m;
+  $("#filterStrength").value = maskItem.filterStrength; $("#filterStrengthOut").textContent = Math.round(maskItem.filterStrength * 100) + " %";
+}
+// one button per filter, each with a small preview of this photo
+async function fillFilters() {
+  const g = $("#filterGrid"); g.innerHTML = "";
+  const chips = [];
+  for (const [k, f] of Object.entries(PP.FILTERS)) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.filter = k;
+    const c = document.createElement("canvas"); c.width = c.height = 96; b.append(c, f.name);
+    b.onclick = () => { maskItem.filter = k; showFilter(); };
+    g.appendChild(b); chips.push([k, c]);
+  }
+  try {
+    const img = new Image(); img.src = await workUrl(maskItem); await img.decode();
+    const s = Math.min(img.naturalWidth, img.naturalHeight);
+    for (const [k, c] of chips) {
+      const x = c.getContext("2d"); x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 96, 96);
+      const m = PP.filterMatrix(k, 1);
+      if (m) { const d = x.getImageData(0, 0, 96, 96); PP.applyMatrix(d.data, m); x.putImageData(d, 0, 0); }
+    }
+  } catch (e) { /* previews are optional */ }
+}
+$("#filterStrength").oninput = (e) => { maskItem.filterStrength = +e.target.value; showFilter(); };
+
 function closeMask() { if (cropper) { cropper.destroy(); cropper = null; } D.hidden = true; maskItem = null; }
 $("#maskCancel").onclick = closeMask;
 $("#maskOk").onclick = () => {
   const it = state.items.find((x) => x.uid === maskItem.uid);
-  if (it) Object.assign(it, { orient: maskItem.orient || "auto", rotation: maskItem.rotation || 0, angle: maskItem.angle || 0, flipH: !!maskItem.flipH, flipV: !!maskItem.flipV, crop: readCrop(),
+  if (it) Object.assign(it, { filter: maskItem.filter || "none", filterStrength: maskItem.filterStrength ?? 1, orient: maskItem.orient || "auto", rotation: maskItem.rotation || 0, angle: maskItem.angle || 0, flipH: !!maskItem.flipH, flipV: !!maskItem.flipV, crop: readCrop(),
     brightness: maskItem.brightness, contrast: maskItem.contrast, saturation: maskItem.saturation });
   closeMask(); draw();
 };
-$("#toEditor").onclick = () => { const u = maskItem.uid; $("#maskOk").click(); openEditor(u, true); };
 $("#revert").onclick = async () => {
   if (!confirm("Discard all edits from the image editor? (Also applies to duplicates of this photo.)")) return;
   const orig = await PP.store.get(maskItem.id + "/orig");
@@ -992,53 +1028,6 @@ document.addEventListener("keydown", (e) => {
   else if ((e.key === "Delete" || e.key === "Backspace") && sel >= 0 && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); removeSel(); }
 });
 addEventListener("resize", debounce(() => layoutStage(), 150));
-
-// ------------------------------------------------------------ TOAST UI Image Editor
-const SVG = "vendor/tui/svg/";
-const THEME = {
-  "common.bi.image": "", "common.bisize.width": "0px", "common.bisize.height": "0px",
-  "common.backgroundColor": "#1b1e24", "header.backgroundColor": "transparent", "header.border": "0px",
-  "menu.normalIcon.path": SVG + "icon-d.svg", "menu.normalIcon.name": "icon-d",
-  "menu.activeIcon.path": SVG + "icon-b.svg", "menu.activeIcon.name": "icon-b",
-  "menu.disabledIcon.path": SVG + "icon-a.svg", "menu.disabledIcon.name": "icon-a",
-  "menu.hoverIcon.path": SVG + "icon-c.svg", "menu.hoverIcon.name": "icon-c",
-  "submenu.normalIcon.path": SVG + "icon-d.svg", "submenu.normalIcon.name": "icon-d",
-  "submenu.activeIcon.path": SVG + "icon-c.svg", "submenu.activeIcon.name": "icon-c",
-};
-let editor = null, editorItem = null, editorBack = false;
-async function openEditor(u, backToMask = false) {
-  editorItem = state.items.find((x) => x.uid === u); if (!editorItem) return;
-  editorBack = backToMask;
-  $("#editor").hidden = false;
-  editor = new tui.ImageEditor("#editorHost", {
-    includeUI: {
-      loadImage: { path: await workUrl(editorItem), name: "Photo" },
-      theme: THEME, initMenu: "filter", menuBarPosition: "bottom",
-      menu: ["crop", "flip", "rotate", "draw", "shape", "text", "filter", "icon"],
-      uiSize: { width: "100%", height: "100%" },
-    },
-    cssMaxWidth: Math.round(window.innerWidth * 0.8), cssMaxHeight: Math.round(window.innerHeight * 0.62),
-    usageStatistics: false,
-  });
-}
-function closeEditor() {
-  if (editor) { editor.destroy(); editor = null; }
-  $("#editorHost").innerHTML = ""; $("#editor").hidden = true;
-  const u = editorItem?.uid; editorItem = null;
-  if (editorBack && u) openMask(u);
-}
-$("#editorCancel").onclick = closeEditor;
-$("#editorOk").onclick = async () => {
-  try {
-    $("#editorOk").disabled = true; status("Applying edits …");
-    try { editor.discardSelection?.(); editor.stopDrawingMode?.(); } catch (e) { /* ignore */ }
-    const blob = await (await fetch(editor.toDataURL({ format: "jpeg", quality: 0.95 }))).blob();
-    const r = await PP.normalize(new File([blob], "edited.jpg", { type: "image/jpeg" }));
-    await PP.store.put(editorItem.id + "/work", r.blob);
-    imageChanged(editorItem.id, r.w, r.h); status("Edits applied.");
-    closeEditor();
-  } catch (e) { status(e.message, true); } finally { $("#editorOk").disabled = false; }
-};
 
 // ------------------------------------------------------------ welcome popup
 const WELCOME_STORE = "photoprint-welcome-hidden";

@@ -38,7 +38,7 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 |---|---|
 | **Print any size** | 36 × 36 mm for the camera, photo prints from 9 × 13 to 13 × 18 cm, or your own square or rectangle |
 | **Fill the page** | Portrait and landscape photos, turned and mixed automatically so that as many as possible fit |
-| **Crop & adjust** | Mask in the shape of the print, zoom, rotate, straighten, flip, brightness, contrast, saturation, grid |
+| **Crop & adjust** | Mask in the shape of the print, zoom, rotate, straighten, flip, brightness, contrast, saturation, filters, grid |
 | **Decorate** | Stickers, text in 7 fonts or your own font, your own PNG images, simple and realistic wood or metal frames |
 | **Cut cleanly** | Corner marks, cutting lines for a paper trimmer or outlines, and a check ruler for the print scale |
 | **Print right** | Exact sizes in the PDF, any paper from A6 to A3, Letter and Legal, printer compensation for dark printers |
@@ -49,7 +49,7 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 - Any common format: JPG, PNG, WEBP, AVIF, GIF, BMP and HEIC/HEIF (iPhone, via a WebAssembly decoder that is only
   loaded when needed). EXIF rotation is applied automatically.
 - Photos, settings, your own stickers and fonts are kept in the browser (IndexedDB) until you remove them.
-- Drag tiles to reorder, or use the photo menu (click or tap a photo): crop & adjust, stickers & frame, image editor,
+- Drag tiles to reorder, or use the photo menu (click or tap a photo): crop & adjust, stickers & frame,
   move, duplicate, remove.
 
 ### Formats and layout
@@ -70,6 +70,8 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
   (straighten ±45°), flip horizontally or vertically. When rotating, the photo zooms in just enough that no empty
   corners are printed.
 - Brightness, contrast and saturation; optional grid (thirds); the print resolution in dpi.
+- **Filters** with a preview of your photo: black & white, B&W contrast, sepia, warm, cool, vintage, faded, vivid –
+  each with adjustable strength.
 - For 36 mm photos: the area that stays visible in the camera.
 
 ![Crop & adjust with grid](preview/screenshot-mask.jpg)
@@ -87,8 +89,6 @@ Then: **1** add photos, **2** adjust the settings if you like (optional), **3** 
 
 ![Stickers, handwritten text and an oak frame on a 10 × 15 cm print](preview/screenshot-stickers.jpg)
 
-### Image editor
-- [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) for filters, drawing, shapes, crop, flip and rotate.
 
 ### Printing
 - **Cut marks:** corner marks, cutting lines for a paper trimmer and outlines. They can be combined and customised
@@ -156,8 +156,8 @@ This serves the same static files with nginx at `http://<host>:8099`. Processing
 | `config.js` | Settings |
 | `vendor/` | Third-party libraries with their license files |
 
-Mask, rotation, sliders, stickers and frames are non-destructive and applied when rendering, in this order: photo,
-sliders, decoration, printer compensation. The sliders use the formulas of CSS `brightness()`, `contrast()` and
+Mask, rotation, sliders, filters, stickers and frames are non-destructive and applied when rendering, in this order:
+photo, sliders, filter, decoration, printer compensation. The sliders use the formulas of CSS `brightness()`, `contrast()` and
 `saturate()`, so the live preview matches the PDF. Photos are rendered for the PDF at up to 600 dpi (at least 300 dpi,
 not much more than the photo itself has).
 
@@ -168,8 +168,6 @@ Browser support: current Chrome, Edge, Firefox and Safari.
 | Component | License |
 |---|---|
 | [Cropper.js](https://github.com/fengyuanchen/cropperjs) 1.6.2 | MIT |
-| [TOAST UI Image Editor](https://github.com/nhn/tui.image-editor) 3.15.3 (includes Fabric.js) | MIT |
-| [TOAST UI Color Picker](https://github.com/nhn/tui.color-picker) 2.2.8 | MIT |
 | [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6 | MIT |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 | MIT |
 | [Inter](https://rsms.me/inter/) font 4 (via Fontsource), bundled | SIL Open Font License 1.1 |

@@ -1,1 +1,0 @@
-MIT License - TOAST UI Image Editor 3.15.3, Copyright (c) NHN Cloud Corp. Includes Fabric.js (MIT). See https://github.com/nhn/tui.image-editor

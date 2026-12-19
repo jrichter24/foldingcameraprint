@@ -197,6 +197,37 @@
     }
   }
 
+  // ------------------------------------------------------------ filters: colour matrices (3 × 4: r g b offset per row), on values 0 … 1
+  // The mask shows the same matrix live (SVG feColorMatrix), so preview, tiles and PDF match.
+  const LUM = [0.2126, 0.7152, 0.0722];
+  const grey = (c = 1, o = 0) => [0, 1, 2].flatMap(() => [...LUM.map((v) => v * c), o]);
+  const FILTERS = {
+    none: { name: "None", m: null },
+    bw: { name: "Black & white", m: grey() },
+    bwhard: { name: "B&W contrast", m: grey(1.35, -0.175) },
+    sepia: { name: "Sepia", m: [0.393, 0.769, 0.189, 0, 0.349, 0.686, 0.168, 0, 0.272, 0.534, 0.131, 0] },
+    warm: { name: "Warm", m: [1.08, 0.02, 0, 0.01, 0, 1.0, 0, 0.005, 0, 0, 0.86, 0] },
+    cool: { name: "Cool", m: [0.9, 0, 0, 0, 0, 0.99, 0.02, 0, 0, 0.02, 1.1, 0.02] },
+    vintage: { name: "Vintage", m: [0.62, 0.32, 0.1, 0.06, 0.2, 0.66, 0.1, 0.05, 0.16, 0.28, 0.46, 0.06] },
+    fade: { name: "Faded", m: [0.78, 0.07, 0.02, 0.08, 0.04, 0.8, 0.03, 0.08, 0.03, 0.07, 0.76, 0.1] },
+    vivid: { name: "Vivid", m: [1.32, -0.29, -0.03, -0.0, -0.06, 1.12, -0.06, 0, -0.06, -0.29, 1.35, 0] },
+  };
+  /** matrix of a filter at a strength (0 … 1), blended with "no change" */
+  function filterMatrix(key, strength = 1) {
+    const f = FILTERS[key]; if (!f || !f.m) return null;
+    const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], t = Math.max(0, Math.min(1, strength));
+    return f.m.map((v, i) => I[i] + (v - I[i]) * t);
+  }
+  function applyMatrix(data, m) {
+    const lut = (x) => x < 0 ? 0 : x > 255 ? 255 : x;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+      data[i] = lut((m[0] * r + m[1] * g + m[2] * b + m[3]) * 255 + 0.5);
+      data[i + 1] = lut((m[4] * r + m[5] * g + m[6] * b + m[7]) * 255 + 0.5);
+      data[i + 2] = lut((m[8] * r + m[9] * g + m[10] * b + m[11]) * 255 + 0.5);
+    }
+  }
+
   /** Render one item as a canvas of pxW × pxH (flip, rotation, mask, sliders, optional printer gamma).
       turn = true: the result is turned 90° clockwise (a landscape photo in a portrait slot, or the other way round).
       mmW = printed width in mm (for frame widths); stickers, text, own images and the frame are drawn into the same image. */
@@ -221,8 +252,14 @@
     if (bmp.close) bmp.close();
     const b = item.brightness ?? 1, ct = item.contrast ?? 1, sa = item.saturation ?? 1;
     x.setTransform(1, 0, 0, 1, 0, 0);
-    // 1. the sliders change only the photo …
-    if (b !== 1 || ct !== 1 || sa !== 1) { const d = x.getImageData(0, 0, pxW, pxH); adjust(d.data, b, ct, sa, 1); x.putImageData(d, 0, 0); }
+    // 1. the sliders and the filter change only the photo …
+    const fm = filterMatrix(item.filter, item.filterStrength ?? 1);
+    if (b !== 1 || ct !== 1 || sa !== 1 || fm) {
+      const d = x.getImageData(0, 0, pxW, pxH);
+      if (b !== 1 || ct !== 1 || sa !== 1) adjust(d.data, b, ct, sa, 1);
+      if (fm) applyMatrix(d.data, fm);
+      x.putImageData(d, 0, 0);
+    }
     // 2. … then frame, stickers and own images on top (transparency is blended here: the result is one flat image) …
     if (item.deco && window.DECO && !DECO.empty(item.deco)) await DECO.draw(x, item.deco, pxW, pxH, mmW ? pxW / mmW : pxW / 36);
     // 3. … and printer compensation for the whole print
@@ -432,6 +469,6 @@
     return new Blob([await doc.save()], { type: "application/pdf" });
   }
 
-  window.PP = { PAPERS, FORMATS, store, normalize, render, slotFit, computeLayout, makePdf, toBlob,
+  window.PP = { PAPERS, FORMATS, FILTERS, filterMatrix, applyMatrix, store, normalize, render, slotFit, computeLayout, makePdf, toBlob,
                 geo, toBox, fromBox, maxView, cropToView, viewToCrop, coverView, itemOrient, itemSize };
 })();
